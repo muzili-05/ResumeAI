@@ -1,0 +1,164 @@
+# ResumeAI 单体应用配置
+server:
+  port: 8080
+
+spring:
+  application:
+    name: resumeai-app
+
+  # 从项目根目录读取配置；.env 可不存在，但此时部署环境必须提供 JWT_SECRET。
+  config:
+    import: optional:file:../.env[.properties]
+
+  datasource:
+    url: jdbc:mysql://localhost:3306/resume_ai?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: resumeai
+    password: ${MYSQL_PASSWORD:resumeai_dev}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 3000
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      connect-timeout: 300ms
+      timeout: 500ms
+
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:resumeai}
+    password: ${RABBITMQ_PASSWORD:resumeai_dev}
+    virtual-host: ${RABBITMQ_VHOST:/}
+    connection-timeout: 3s
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        acknowledge-mode: auto
+        concurrency: 2
+        max-concurrency: 4
+        prefetch: 1
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
+          multiplier: 2
+          max-interval: 5s
+
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+
+  task:
+    scheduling:
+      pool:
+        size: ${SCHEDULING_POOL_SIZE:2}
+      thread-name-prefix: resumeai-scheduler-
+
+  # 启动时幂等创建缺失的表和索引
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/monolith-schema.sql
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    default-statement-timeout: 5
+
+# JWT_SECRET 是必填项；不提供或弱于 256 bit 时应用会拒绝启动。
+# 同一集群的全部实例必须使用相同的 secret、issuer 和 audience。
+security:
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+    issuer: ${JWT_ISSUER:resumeai-auth}
+    audience: ${JWT_AUDIENCE:resumeai-services}
+
+# 未配置 Key 时自动使用本地演示结果
+deepseek:
+  api-key: ${DEEPSEEK_API_KEY:}
+
+ai:
+  jobs:
+    core-pool-size: ${AI_JOB_CORE_POOL_SIZE:2}
+    max-pool-size: ${AI_JOB_MAX_POOL_SIZE:4}
+    queue-capacity: ${AI_JOB_QUEUE_CAPACITY:50}
+    dispatch-batch-size: ${AI_JOB_DISPATCH_BATCH_SIZE:20}
+    dispatch-delay-ms: ${AI_JOB_DISPATCH_DELAY_MS:2000}
+    stale-after-ms: ${AI_JOB_STALE_AFTER_MS:600000}
+    prompt-version: ${AI_JOB_PROMPT_VERSION:resume-optimize-v1}
+    model-name: ${AI_JOB_MODEL_NAME:deepseek-configured}
+
+career:
+  agent:
+    enabled: ${AGENT_RUNTIME_ENABLED:true}
+    workflow-version: ${AGENT_WORKFLOW_VERSION:career-fact-human-v4}
+    planner-version: ${AGENT_PLANNER_VERSION:controlled-planner-v1}
+    policy-version: ${AGENT_POLICY_VERSION:controlled-policy-v1}
+    stale-after-ms: ${AGENT_STALE_AFTER_MS:600000}
+    max-steps: ${AGENT_MAX_STEPS:8}
+    max-tool-calls: ${AGENT_MAX_TOOL_CALLS:8}
+    max-model-calls: ${AGENT_MAX_MODEL_CALLS:2}
+    run-timeout-ms: ${AGENT_RUN_TIMEOUT_MS:600000}
+    step-timeout-ms: ${AGENT_STEP_TIMEOUT_MS:45000}
+    step-max-attempts: ${AGENT_STEP_MAX_ATTEMPTS:2}
+    retry-initial-backoff-ms: ${AGENT_RETRY_INITIAL_BACKOFF_MS:250}
+    retry-max-backoff-ms: ${AGENT_RETRY_MAX_BACKOFF_MS:2000}
+    tool-core-pool-size: ${AGENT_TOOL_CORE_POOL_SIZE:2}
+    tool-max-pool-size: ${AGENT_TOOL_MAX_POOL_SIZE:4}
+    tool-queue-capacity: ${AGENT_TOOL_QUEUE_CAPACITY:16}
+    dispatch:
+      mode: ${AGENT_DISPATCH_MODE:LOCAL}
+      consumer-enabled: ${AGENT_CONSUMER_ENABLED:false}
+      consumer-name: ${AGENT_CONSUMER_NAME:career-agent-runtime-v1}
+      consumer-instance-id: ${AGENT_CONSUMER_INSTANCE_ID:${HOSTNAME:local}}
+      exchange: ${AGENT_DISPATCH_EXCHANGE:career.agent.exchange}
+      queue: ${AGENT_DISPATCH_QUEUE:career.agent.run.queue}
+      routing-key: ${AGENT_DISPATCH_ROUTING_KEY:agent.run.ready}
+      dead-letter-exchange: ${AGENT_DISPATCH_DLX:career.agent.dlx}
+      dead-letter-queue: ${AGENT_DISPATCH_DLQ:career.agent.dead.queue}
+      dead-letter-routing-key: ${AGENT_DISPATCH_DEAD_ROUTING_KEY:agent.dead}
+      retry-exchange: ${AGENT_DISPATCH_RETRY_EXCHANGE:career.agent.retry.exchange}
+      retry-queue: ${AGENT_DISPATCH_RETRY_QUEUE:career.agent.retry.queue}
+      retry-routing-key: ${AGENT_DISPATCH_RETRY_ROUTING_KEY:agent.retry}
+      consumer-retry-delay-ms: ${AGENT_CONSUMER_RETRY_DELAY_MS:30000}
+      consumer-max-attempts: ${AGENT_CONSUMER_MAX_ATTEMPTS:30}
+      consumer-shutdown-timeout-ms: ${AGENT_CONSUMER_SHUTDOWN_TIMEOUT_MS:30000}
+      recovery-delay-ms: ${AGENT_RECOVERY_DELAY_MS:2000}
+      publisher-confirm-timeout-ms: ${AGENT_DISPATCH_CONFIRM_TIMEOUT_MS:3000}
+
+outbox:
+  publisher-enabled: ${OUTBOX_PUBLISHER_ENABLED:true}
+  batch-size: ${OUTBOX_BATCH_SIZE:20}
+  dispatch-delay-ms: ${OUTBOX_DISPATCH_DELAY_MS:1000}
+  stale-after-ms: ${OUTBOX_STALE_AFTER_MS:60000}
+  max-attempts: ${OUTBOX_MAX_ATTEMPTS:8}
+  initial-backoff-ms: ${OUTBOX_INITIAL_BACKOFF_MS:1000}
+  max-backoff-ms: ${OUTBOX_MAX_BACKOFF_MS:60000}
+
+resume:
+  storage-path: ./data/resumes
+  rabbit:
+    consumer-enabled: ${RESUME_CONSUMER_ENABLED:true}
+    exchange: resume.parsing.exchange
+    queue: resume.parsing.queue
+    routing-key: resume.parse
+    dead-letter-exchange: resume.parsing.dlx
+    dead-letter-queue: resume.parsing.dead.queue
+    dead-letter-routing-key: resume.parse.dead
+    publisher-confirm-timeout-ms: 3000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics

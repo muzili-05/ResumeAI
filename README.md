@@ -1,0 +1,67 @@
+# CareerPilot / ResumeAI Agent
+
+CareerPilot 是 AI 求职 Agent 项目，解决简历解析、JD 分析、证据链、事实校验、人工确认和
+可靠异步执行问题。它与 FlashSale 秒杀系统完全独立。
+
+## 当前状态
+
+| 阶段 | 状态 | 说明 |
+|---|---|---|
+| A0 | 功能验收通过 | AI Job、幂等、状态查询、基础前后端 |
+| A1 | 完整验收通过 | Agent Run/Step/Artifact/Checkpoint、恢复和时间线 |
+| A2 | 完整验收通过 | 结构化工具、证据锚点、前端证据追溯 |
+| A3 | 完整验收通过 | 受控 Planner、白名单工具、预算/截止时间、ToolCall 审计 |
+| A4 | 完整验收通过 | Claim 事实门禁、人工确认、`WAITING_HUMAN` 与刷新恢复 |
+| A5 | 完整验收通过 | Transactional Outbox、独立 Runtime、ACK、幂等、DLQ、双实例恢复 |
+| A6 | 未开始 | 模型适配、版本化评测、成本/质量报告 |
+
+A5 的准确边界：Runtime 是同一个后端 JAR 以无 Web 模式启动的独立进程，不是第二个 Maven
+服务；A5 验收是可靠性和故障正确性，不是生产容量或模型质量评测。
+
+## 目录
+
+```text
+careerpilot-agent/
+├─ backend/                 Java 17 + Spring Boot 后端
+├─ frontend/                Vue 3 前端
+├─ scripts/                 自动验收与故障演练脚本
+├─ docs/                    设计文档和验收报告
+├─ tools/                   JD 导入等辅助工具
+├─ docker-compose.yml       本地 MySQL/Redis/RabbitMQ
+├─ .env.example             本地配置示例
+└─ pom.xml                  后端 Maven 聚合入口
+```
+
+## 常用命令
+
+后端测试：
+
+```powershell
+Set-Location D:\MyJobSpark\careerpilot-agent\backend
+mvn.cmd test
+```
+
+前端测试：
+
+```powershell
+Set-Location D:\MyJobSpark\careerpilot-agent\frontend
+npm run test
+npm run lint
+npm run build
+```
+
+项目级验收：
+
+```powershell
+Set-Location D:\MyJobSpark\careerpilot-agent
+pwsh -NoProfile -File .\scripts\verify-project.ps1
+```
+
+## 验收报告
+
+- [A1 验收报告](docs/verification/phase-4-career-agent-a1-report.md)
+- [A2 验收报告](docs/verification/phase-5-career-agent-a2-report.md)
+- [A3 验收报告](docs/verification/phase-6-career-agent-a3-report.md)
+- [A4 验收报告](docs/verification/phase-7-career-agent-a4-report.md)
+- [A5.1 验收报告](docs/verification/phase-8-career-agent-a51-report.md)
+- [A5.2 验收报告](docs/verification/phase-9-career-agent-a52-report.md)

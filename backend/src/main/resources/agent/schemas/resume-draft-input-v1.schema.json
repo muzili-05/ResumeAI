@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://resumeai.local/schemas/career-agent.rewrite-draft-input/v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "resumeId",
+    "jobDescription",
+    "gapArtifactId",
+    "resumeContentVersion",
+    "jdContentVersion",
+    "evidenceScore"
+  ],
+  "properties": {
+    "resumeId": {"type": "integer", "minimum": 1},
+    "jobDescription": {"type": "string", "minLength": 1, "maxLength": 20000},
+    "gapArtifactId": {"type": "integer", "minimum": 1},
+    "resumeContentVersion": {
+      "type": "string",
+      "pattern": "^rv_[0-9a-f]{64}$"
+    },
+    "jdContentVersion": {
+      "type": "string",
+      "pattern": "^jdv_[0-9a-f]{64}$"
+    },
+    "evidenceScore": {"type": "integer", "minimum": 0, "maximum": 100}
+  }
+}

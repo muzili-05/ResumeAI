@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://resumeai.local/schemas/career-agent.fact-check-report/v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["passed", "checks", "scopeNote"],
+  "properties": {
+    "passed": {"type": "boolean"},
+    "checks": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1, "maxLength": 80}
+    },
+    "scopeNote": {"type": "string", "minLength": 1, "maxLength": 500}
+  }
+}

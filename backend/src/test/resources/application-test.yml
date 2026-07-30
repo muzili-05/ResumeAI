@@ -1,0 +1,7 @@
+security:
+  jwt:
+    # 仅供隔离的单元测试使用，不参与任何本地或生产服务间鉴权。
+    secret: dGVzdC1vbmx5LWp3dC1zaWduaW5nLWtleS0zMi1ieXRlcy1sb25nIQ==
+    expiration-ms: 3600000
+    issuer: resumeai-auth
+    audience: resumeai-services

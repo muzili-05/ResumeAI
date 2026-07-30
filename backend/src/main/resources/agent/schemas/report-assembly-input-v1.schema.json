@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://resumeai.local/schemas/career-agent.report-assembly-input/v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "gapArtifactId",
+    "draftArtifactId",
+    "factCheckArtifactId",
+    "score",
+    "matchedRequirements",
+    "unconfirmedRequirements",
+    "draft",
+    "factCheck"
+  ],
+  "properties": {
+    "gapArtifactId": {"type": "integer", "minimum": 1},
+    "draftArtifactId": {"type": "integer", "minimum": 1},
+    "factCheckArtifactId": {"type": "integer", "minimum": 1},
+    "score": {"type": "integer", "minimum": 0, "maximum": 100},
+    "matchedRequirements": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {"type": "string", "minLength": 1, "maxLength": 1000}
+    },
+    "unconfirmedRequirements": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {"type": "string", "minLength": 1, "maxLength": 1000}
+    },
+    "draft": {"$ref": "#/$defs/draft"},
+    "factCheck": {"$ref": "#/$defs/factCheck"}
+  },
+  "$defs": {
+    "draft": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "optimizedSummary",
+        "rewrittenHighlights",
+        "suggestions",
+        "source",
+        "evidenceScore",
+        "resumeContentVersion",
+        "jdContentVersion"
+      ],
+      "properties": {
+        "optimizedSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 5000
+        },
+        "rewrittenHighlights": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {"type": "string", "minLength": 1, "maxLength": 2000}
+        },
+        "suggestions": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {"type": "string", "minLength": 1, "maxLength": 2000}
+        },
+        "source": {"type": "string", "minLength": 1, "maxLength": 40},
+        "evidenceScore": {"type": "integer", "minimum": 0, "maximum": 100},
+        "resumeContentVersion": {
+          "type": "string",
+          "pattern": "^rv_[0-9a-f]{64}$"
+        },
+        "jdContentVersion": {
+          "type": "string",
+          "pattern": "^jdv_[0-9a-f]{64}$"
+        }
+      }
+    },
+    "factCheck": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["passed", "checks", "scopeNote"],
+      "properties": {
+        "passed": {"type": "boolean"},
+        "checks": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1, "maxLength": 80}
+        },
+        "scopeNote": {"type": "string", "minLength": 1, "maxLength": 500}
+      }
+    }
+  }
+}

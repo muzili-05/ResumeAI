@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://resumeai.local/schemas/career-agent.execution-plan/v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "planVersion",
+    "workflowVersion",
+    "plannerVersion",
+    "policyVersion",
+    "plannerSource",
+    "toolRegistryHash",
+    "budget",
+    "nodes",
+    "planHash"
+  ],
+  "properties": {
+    "schemaVersion": {"const": "1.0.0"},
+    "planVersion": {"type": "integer", "minimum": 1},
+    "workflowVersion": {"type": "string", "minLength": 1, "maxLength": 40},
+    "plannerVersion": {"type": "string", "minLength": 1, "maxLength": 40},
+    "policyVersion": {"type": "string", "minLength": 1, "maxLength": 40},
+    "plannerSource": {"const": "RULE"},
+    "toolRegistryHash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "budget": {"$ref": "#/$defs/budget"},
+    "nodes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {"$ref": "#/$defs/node"}
+    },
+    "planHash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "$defs": {
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "maxSteps",
+        "maxToolCalls",
+        "maxModelCalls",
+        "runTimeoutMs",
+        "stepTimeoutMs",
+        "stepMaxAttempts"
+      ],
+      "properties": {
+        "maxSteps": {"type": "integer", "minimum": 2},
+        "maxToolCalls": {"type": "integer", "minimum": 0},
+        "maxModelCalls": {"type": "integer", "minimum": 0},
+        "runTimeoutMs": {"type": "integer", "minimum": 1000},
+        "stepTimeoutMs": {"type": "integer", "minimum": 1000},
+        "stepMaxAttempts": {"type": "integer", "minimum": 1}
+      }
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stepNo",
+        "nodeId",
+        "stepType",
+        "toolName",
+        "toolVersion",
+        "artifactType",
+        "inputSchema",
+        "outputSchema",
+        "schemaVersion",
+        "dependsOn",
+        "timeoutMs",
+        "maxAttempts",
+        "modelCallCost",
+        "failurePolicy"
+      ],
+      "properties": {
+        "stepNo": {"type": "integer", "minimum": 3},
+        "nodeId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,39}$"
+        },
+        "stepType": {
+          "enum": [
+            "ANALYZE_JD",
+            "EXTRACT_EVIDENCE",
+            "ANALYZE_GAP",
+            "REWRITE_RESUME",
+            "FACT_CHECK",
+            "GENERATE_REPORT"
+          ]
+        },
+        "toolName": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,63}$"
+        },
+        "toolVersion": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "artifactType": {
+          "enum": [
+            "JD_PROFILE",
+            "RESUME_EVIDENCE_SNAPSHOT",
+            "GAP_ANALYSIS",
+            "REWRITE_DRAFT",
+            "FACT_CHECK_REPORT",
+            "FINAL_REPORT"
+          ]
+        },
+        "inputSchema": {"type": "string", "minLength": 1},
+        "outputSchema": {"type": "string", "minLength": 1},
+        "schemaVersion": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "dependsOn": {
+          "type": "array",
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,39}$"
+          }
+        },
+        "timeoutMs": {"type": "integer", "minimum": 1000},
+        "maxAttempts": {"type": "integer", "minimum": 1},
+        "modelCallCost": {"type": "integer", "minimum": 0},
+        "failurePolicy": {"const": "RETRY_THEN_FAIL"}
+      }
+    }
+  }
+}

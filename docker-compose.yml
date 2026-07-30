@@ -1,0 +1,64 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: resumeai-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: resume_ai
+      MYSQL_USER: resumeai
+      MYSQL_PASSWORD: resumeai_dev
+      MYSQL_ROOT_PASSWORD: root_dev
+      TZ: Asia/Shanghai
+    ports:
+      - "3306:3306"
+    command:
+      - --slow-query-log=ON
+      - --slow-query-log-file=/var/lib/mysql/mysql-slow.log
+      - --long-query-time=0.5
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./backend/database/init-databases.sql:/docker-entrypoint-initdb.d/00-init-databases.sql:ro
+
+  redis:
+    image: redis:7.4
+    container_name: resumeai-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - redis-data:/data
+
+  rabbitmq:
+    image: rabbitmq:4.1-management
+    container_name: resumeai-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: resumeai
+      RABBITMQ_DEFAULT_PASS: resumeai_dev
+      TZ: Asia/Shanghai
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+
+volumes:
+  mysql-data:
+  redis-data:
+  rabbitmq-data:

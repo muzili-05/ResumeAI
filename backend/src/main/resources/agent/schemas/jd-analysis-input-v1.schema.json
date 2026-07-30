@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://resumeai.local/schemas/career-agent.jd-analysis-input/v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["jobDescription", "jdContentVersion"],
+  "properties": {
+    "jobDescription": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000
+    },
+    "jdContentVersion": {
+      "type": "string",
+      "pattern": "^jdv_[0-9a-f]{64}$"
+    }
+  }
+}

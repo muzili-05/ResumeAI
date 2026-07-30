@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://resumeai.local/schemas/career-agent.evidence-fact-check-input/v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "evidenceArtifactId",
+    "gapArtifactId",
+    "draftArtifactId",
+    "gapScore",
+    "evidenceSet",
+    "draft",
+    "confirmations"
+  ],
+  "properties": {
+    "evidenceArtifactId": {"type": "integer", "minimum": 1},
+    "gapArtifactId": {"type": "integer", "minimum": 1},
+    "draftArtifactId": {"type": "integer", "minimum": 1},
+    "gapScore": {"type": "integer", "minimum": 0, "maximum": 100},
+    "evidenceSet": {"$ref": "#/$defs/evidenceSet"},
+    "draft": {"$ref": "#/$defs/draft"},
+    "confirmations": {
+      "type": "array",
+      "maxItems": 51,
+      "items": {"$ref": "#/$defs/confirmation"}
+    }
+  },
+  "$defs": {
+    "evidenceSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "resumeId",
+        "resumeContentVersion",
+        "sourceSha256",
+        "evidence"
+      ],
+      "properties": {
+        "resumeId": {"type": "integer", "minimum": 1},
+        "resumeContentVersion": {
+          "type": "string",
+          "pattern": "^rv_[0-9a-f]{64}$"
+        },
+        "sourceSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {"$ref": "#/$defs/evidence"}
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "evidenceId",
+        "evidenceType",
+        "sectionName",
+        "sourceText",
+        "sourceTextSha256",
+        "sourceStart",
+        "sourceEnd",
+        "lineStart",
+        "lineEnd",
+        "sourcePage",
+        "normalizedTerms",
+        "numbers"
+      ],
+      "properties": {
+        "evidenceId": {
+          "type": "string",
+          "pattern": "^ev_[0-9a-f]{64}$"
+        },
+        "evidenceType": {
+          "type": "string",
+          "enum": [
+            "SKILL",
+            "EXPERIENCE",
+            "PROJECT",
+            "EDUCATION",
+            "ACHIEVEMENT",
+            "STATEMENT"
+          ]
+        },
+        "sectionName": {"type": "string", "minLength": 1, "maxLength": 64},
+        "sourceText": {"type": "string", "minLength": 1, "maxLength": 1000},
+        "sourceTextSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "sourceStart": {"type": "integer", "minimum": 0},
+        "sourceEnd": {"type": "integer", "minimum": 1},
+        "lineStart": {"type": "integer", "minimum": 1},
+        "lineEnd": {"type": "integer", "minimum": 1},
+        "sourcePage": {
+          "oneOf": [
+            {"type": "integer", "minimum": 1},
+            {"type": "null"}
+          ]
+        },
+        "normalizedTerms": {
+          "type": "array",
+          "maxItems": 40,
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1, "maxLength": 80}
+        },
+        "numbers": {
+          "type": "array",
+          "maxItems": 20,
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1, "maxLength": 40}
+        }
+      }
+    },
+    "draft": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "optimizedSummary",
+        "rewrittenHighlights",
+        "suggestions",
+        "source",
+        "evidenceScore",
+        "resumeContentVersion",
+        "jdContentVersion"
+      ],
+      "properties": {
+        "optimizedSummary": {"type": "string", "minLength": 1, "maxLength": 5000},
+        "rewrittenHighlights": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {"type": "string", "minLength": 1, "maxLength": 2000}
+        },
+        "suggestions": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {"type": "string", "minLength": 1, "maxLength": 2000}
+        },
+        "source": {"type": "string", "minLength": 1, "maxLength": 40},
+        "evidenceScore": {"type": "integer", "minimum": 0, "maximum": 100},
+        "resumeContentVersion": {
+          "type": "string",
+          "pattern": "^rv_[0-9a-f]{64}$"
+        },
+        "jdContentVersion": {
+          "type": "string",
+          "pattern": "^jdv_[0-9a-f]{64}$"
+        }
+      }
+    },
+    "confirmation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "confirmationId",
+        "version",
+        "claimId",
+        "decision",
+        "attestedText",
+        "attestedTextSha256"
+      ],
+      "properties": {
+        "confirmationId": {"type": "integer", "minimum": 1},
+        "version": {"type": "integer", "minimum": 1},
+        "claimId": {
+          "type": "string",
+          "pattern": "^claim_[0-9a-f]{64}$"
+        },
+        "decision": {"type": "string", "enum": ["CONFIRM", "REMOVE"]},
+        "attestedText": {"type": "string", "minLength": 1, "maxLength": 5000},
+        "attestedTextSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    }
+  }
+}

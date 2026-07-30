@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://resumeai.local/schemas/career-agent.resume-evidence-input/v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "resumeId",
+    "resumeContentVersion",
+    "sourceSha256",
+    "resumeText"
+  ],
+  "properties": {
+    "resumeId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "resumeContentVersion": {
+      "type": "string",
+      "pattern": "^rv_[0-9a-f]{64}$"
+    },
+    "sourceSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "resumeText": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 50000
+    }
+  }
+}
