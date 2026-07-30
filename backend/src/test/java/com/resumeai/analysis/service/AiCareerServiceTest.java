@@ -1,10 +1,12 @@
 package com.resumeai.analysis.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.resumeai.analysis.client.DeepSeekClient;
 import com.resumeai.analysis.model.AiModels.InterviewEvaluationRequest;
 import com.resumeai.analysis.model.AiModels.InterviewQuestionRequest;
 import com.resumeai.analysis.service.impl.AiCareerServiceImpl;
+import com.resumeai.modelgateway.ModelGateway;
+import com.resumeai.modelgateway.ModelGatewayRequest;
+import com.resumeai.modelgateway.ModelGatewayResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -12,7 +14,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -21,9 +23,9 @@ class AiCareerServiceTest {
 
     @BeforeEach
     void setUp() {
-        DeepSeekClient client = mock(DeepSeekClient.class);
-        when(client.chatJson(anyString(), anyString())).thenReturn(Optional.empty());
-        service = new AiCareerServiceImpl(client, new ObjectMapper());
+        ModelGateway modelGateway = mock(ModelGateway.class);
+        when(modelGateway.chatJson(any(ModelGatewayRequest.class))).thenReturn(Optional.empty());
+        service = new AiCareerServiceImpl(modelGateway, new ObjectMapper());
     }
 
     @Test
@@ -86,8 +88,11 @@ class AiCareerServiceTest {
 
     @Test
     void shouldNormalizeUntrustedModelOutput() {
-        DeepSeekClient client = mock(DeepSeekClient.class);
-        when(client.chatJson(anyString(), anyString())).thenReturn(Optional.of("""
+        ModelGateway modelGateway = mock(ModelGateway.class);
+        when(modelGateway.chatJson(any(ModelGatewayRequest.class))).thenReturn(Optional.of(new ModelGatewayResult(
+                "deepseek",
+                "deepseek-v4-flash",
+                """
                 {
                   "score": 135,
                   "matchedSkills": null,
@@ -97,8 +102,10 @@ class AiCareerServiceTest {
                   "suggestions": [" 保留真实经历 "],
                   "source": "LOCAL_DEMO"
                 }
-                """));
-        service = new AiCareerServiceImpl(client, new ObjectMapper());
+                """,
+                12
+        )));
+        service = new AiCareerServiceImpl(modelGateway, new ObjectMapper());
 
         var result = service.optimizeResume("Java 项目", "Java 后端岗位");
 
@@ -112,8 +119,11 @@ class AiCareerServiceTest {
 
     @Test
     void shouldFlattenObjectItemsReturnedByDeepSeekForResumeLists() {
-        DeepSeekClient client = mock(DeepSeekClient.class);
-        when(client.chatJson(anyString(), anyString())).thenReturn(Optional.of("""
+        ModelGateway modelGateway = mock(ModelGateway.class);
+        when(modelGateway.chatJson(any(ModelGatewayRequest.class))).thenReturn(Optional.of(new ModelGatewayResult(
+                "deepseek",
+                "deepseek-v4-flash",
+                """
                 {
                   "professionalSummary": "Java 后端开发实习生",
                   "skills": ["Java", {"framework": "Spring Boot"}],
@@ -126,8 +136,10 @@ class AiCareerServiceTest {
                   "highlights": ["熟悉 MySQL"],
                   "source": "DEEPSEEK"
                 }
-                """));
-        service = new AiCareerServiceImpl(client, new ObjectMapper());
+                """,
+                9
+        )));
+        service = new AiCareerServiceImpl(modelGateway, new ObjectMapper());
 
         var profile = service.parseResume("Java Spring Boot MySQL");
 

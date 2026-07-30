@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.resumeai.analysis.client.DeepSeekClient;
 import com.resumeai.analysis.model.AiModels.InterviewEvaluation;
 import com.resumeai.analysis.model.AiModels.InterviewEvaluationRequest;
 import com.resumeai.analysis.model.AiModels.InterviewQuestion;
@@ -13,6 +12,8 @@ import com.resumeai.analysis.model.AiModels.InterviewTurnContext;
 import com.resumeai.analysis.model.AiModels.ResumeOptimization;
 import com.resumeai.analysis.model.AiModels.ResumeProfile;
 import com.resumeai.analysis.service.AiCareerService;
+import com.resumeai.modelgateway.ModelGateway;
+import com.resumeai.modelgateway.ModelGatewayRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -44,7 +45,7 @@ public class AiCareerServiceImpl implements AiCareerService {
             "JWT", "MyBatis", "Kafka", "RabbitMQ", "Kubernetes", "微服务", "Linux"
     );
 
-    private final DeepSeekClient deepSeekClient;
+    private final ModelGateway modelGateway;
     private final ObjectMapper objectMapper;
 
     /**
@@ -57,7 +58,7 @@ public class AiCareerServiceImpl implements AiCareerService {
     public ResumeProfile parseResume(String resumeText) {
         String system = "你是资深技术招聘顾问。只返回 JSON，不要 Markdown。字段必须为 professionalSummary、skills、experiences、education、highlights、source。source 固定为 DEEPSEEK。";
         String user = "请结构化解析下面的简历。不要编造不存在的经历；skills/highlights 等字段必须是字符串数组。\n简历：\n" + limit(resumeText);
-        return ask(system, user, ResumeProfile.class, this::normalizeProfile, () -> fallbackProfile(resumeText));
+        return ask("resume_parse", system, user, ResumeProfile.class, this::normalizeProfile, () -> fallbackProfile(resumeText));
     }
 
     /**
@@ -71,7 +72,7 @@ public class AiCareerServiceImpl implements AiCareerService {
     public ResumeOptimization optimizeResume(String resumeText, String jobDescription) {
         String system = "你是简历优化专家。只返回 JSON。字段为 score(0-100整数)、matchedSkills、missingSkills、optimizedSummary、rewrittenHighlights、suggestions、source。source 固定 DEEPSEEK。建议必须真实，不得虚构候选人经历。";
         String user = "根据 JD 分析并优化简历。\nJD：\n" + limit(jobDescription) + "\n简历：\n" + limit(resumeText);
-        return ask(system, user, ResumeOptimization.class, this::normalizeOptimization,
+        return ask("resume_optimize", system, user, ResumeOptimization.class, this::normalizeOptimization,
                 () -> fallbackOptimization(resumeText, jobDescription));
     }
 
@@ -86,7 +87,8 @@ public class AiCareerServiceImpl implements AiCareerService {
         String system = "你是严格但友好的 Java 技术面试官。根据简历与 JD 出题，并结合历史回答进行追问。只返回 JSON：question、focusArea、reason、source；source 固定 DEEPSEEK。不要一次问多个问题。";
         String user = "JD：\n" + limit(request.jobDescription()) + "\n简历：\n" + limit(request.resumeText())
                 + "\n历史问答：\n" + toJson(safeHistory(request.history()));
-        return ask(system, user, InterviewQuestion.class, this::normalizeQuestion, () -> fallbackQuestion(request));
+        return ask("interview_question", system, user, InterviewQuestion.class, this::normalizeQuestion,
+                () -> fallbackQuestion(request));
     }
 
     /**
@@ -101,7 +103,7 @@ public class AiCareerServiceImpl implements AiCareerService {
         String user = "JD：\n" + limit(request.jobDescription()) + "\n简历：\n" + limit(request.resumeText())
                 + "\n问题：" + request.question() + "\n回答：" + request.answer()
                 + "\n历史：" + toJson(safeHistory(request.history()));
-        return ask(system, user, InterviewEvaluation.class, this::normalizeEvaluation,
+        return ask("interview_evaluation", system, user, InterviewEvaluation.class, this::normalizeEvaluation,
                 () -> fallbackEvaluation(request));
     }
 
@@ -117,13 +119,15 @@ public class AiCareerServiceImpl implements AiCareerService {
      * @return 可直接交给上层业务使用的结果
      */
     private <T> T ask(
+            String useCase,
             String system,
             String user,
             Class<T> type,
             Function<T, T> normalizer,
             Supplier<T> fallback
     ) {
-        Optional<String> content = deepSeekClient.chatJson(system, user);
+        Optional<String> content = modelGateway.chatJson(new ModelGatewayRequest(useCase, system, user, 1200, 0.35))
+                .map(result -> result.content());
         if (content.isPresent()) {
             try {
                 return normalizer.apply(readAiResponse(content.get(), type));

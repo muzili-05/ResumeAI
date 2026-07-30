@@ -97,6 +97,11 @@ ai:
     stale-after-ms: ${AI_JOB_STALE_AFTER_MS:600000}
     prompt-version: ${AI_JOB_PROMPT_VERSION:resume-optimize-v1}
     model-name: ${AI_JOB_MODEL_NAME:deepseek-configured}
+  model-gateway:
+    enabled: ${AI_MODEL_GATEWAY_ENABLED:true}
+    provider: ${AI_MODEL_PROVIDER:deepseek}
+    model-name: ${AI_MODEL_NAME:deepseek-v4-flash}
+    max-prompt-chars: ${AI_MODEL_MAX_PROMPT_CHARS:8000}
 
 career:
   agent:
