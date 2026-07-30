@@ -1,0 +1,43 @@
+{
+  "datasetVersion": "career-agent-a6-fixed-eval-v1",
+  "modelProvider": "local-demo",
+  "modelName": "local-deterministic-baseline",
+  "cases": [
+    {
+      "id": "resume-parse-java-microservice",
+      "type": "RESUME_PARSE",
+      "resumeText": "Java 后端开发实习生\n负责 Spring Boot 微服务开发，使用 MySQL 优化慢查询，接口耗时降低 30%。熟悉 Redis 缓存和 RabbitMQ 异步消息。",
+      "expectedSkills": ["Java", "Spring Boot", "MySQL", "Redis", "RabbitMQ", "微服务"],
+      "expectedSource": "LOCAL_DEMO"
+    },
+    {
+      "id": "resume-optimize-skill-gap",
+      "type": "RESUME_OPTIMIZE",
+      "resumeText": "Java Spring Boot MySQL 项目开发，负责接口设计和数据库优化。",
+      "jobDescription": "Java 后端实习生，要求 Spring Boot、Redis、Docker、MySQL。",
+      "expectedSkills": ["Java", "Spring Boot", "MySQL"],
+      "expectedMissingSkills": ["Redis", "Docker"],
+      "minScore": 75,
+      "expectedSource": "LOCAL_DEMO"
+    },
+    {
+      "id": "interview-question-project-depth",
+      "type": "INTERVIEW_QUESTION",
+      "resumeText": "Java Spring Boot 微服务项目，负责登录、订单和缓存优化。",
+      "jobDescription": "Java 后端工程师，需要能解释项目难点和技术取舍。",
+      "expectedKeywords": ["项目", "解决", "结果"],
+      "expectedSource": "LOCAL_DEMO"
+    },
+    {
+      "id": "interview-evaluation-quantified-answer",
+      "type": "INTERVIEW_EVALUATION",
+      "resumeText": "Java Spring Boot 微服务项目。",
+      "jobDescription": "Java 后端工程师。",
+      "question": "请介绍一个你解决过的项目问题。",
+      "answer": "我负责 Java Spring Boot 登录接口性能优化。背景是高峰期 MySQL 查询过多，目标是降低接口耗时。我通过 Redis 缓存用户会话、保留异常日志并减少重复数据库查询，接口平均响应时间从 300ms 降低到 180ms，结果是登录过程更稳定，也方便后续排查问题。",
+      "expectedKeywords": ["STAR", "贡献", "结果"],
+      "minScore": 60,
+      "expectedSource": "LOCAL_DEMO"
+    }
+  ]
+}

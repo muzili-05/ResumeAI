@@ -76,6 +76,17 @@ Set-Location D:\MyJobSpark\careerpilot-agent
 pwsh -NoProfile -File .\scripts\verify-a6-real-provider-smoke.ps1
 ```
 
+A6 评测报告生成：
+
+```powershell
+Set-Location D:\MyJobSpark\careerpilot-agent
+pwsh -NoProfile -File .\scripts\run-a6-model-evaluation-report.ps1 -Provider local-demo
+pwsh -NoProfile -File .\scripts\run-a6-model-evaluation-report.ps1 -Provider deepseek
+```
+
+第二条需要非空 `DEEPSEEK_API_KEY`；无 Key 时会失败或在显式传入 `-AllowMissingKey` 后生成
+`blocked=true` 报告，不能写成真实模型质量对比通过。
+
 ## 验收报告
 
 - [A1 验收报告](docs/verification/phase-4-career-agent-a1-report.md)
