@@ -1,6 +1,7 @@
 package com.resumeai.modelgateway;
 
 import com.resumeai.analysis.client.DeepSeekClient;
+import com.resumeai.analysis.client.DeepSeekChatResult;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -27,7 +28,7 @@ class DefaultModelGatewayTest {
         Optional<ModelGatewayResult> result = gateway.chatJson(request("请解析简历"));
 
         assertThat(result).isEmpty();
-        verify(deepSeekClient, never()).chatJson(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString());
+        verify(deepSeekClient, never()).chatJsonWithUsage(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString());
     }
 
     @Test
@@ -40,14 +41,14 @@ class DefaultModelGatewayTest {
         Optional<ModelGatewayResult> result = gateway.chatJson(request("请解析简历"));
 
         assertThat(result).isEmpty();
-        verify(deepSeekClient, never()).chatJson(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString());
+        verify(deepSeekClient, never()).chatJsonWithUsage(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString());
     }
 
     @Test
     void deepSeekProviderShouldTruncateUserPromptAndReturnModelMetadata() {
         DeepSeekClient deepSeekClient = mock(DeepSeekClient.class);
-        when(deepSeekClient.chatJson(eq("system"), org.mockito.ArgumentMatchers.anyString()))
-                .thenReturn(Optional.of("{\"source\":\"DEEPSEEK\"}"));
+        when(deepSeekClient.chatJsonWithUsage(eq("system"), org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(Optional.of(new DeepSeekChatResult("{\"source\":\"DEEPSEEK\"}", null)));
         ModelGatewayProperties properties = defaultProperties();
         properties.setProvider("deepseek");
         properties.setModelName("deepseek-test");
@@ -57,7 +58,7 @@ class DefaultModelGatewayTest {
         Optional<ModelGatewayResult> result = gateway.chatJson(request("x".repeat(700)));
 
         ArgumentCaptor<String> userPromptCaptor = ArgumentCaptor.forClass(String.class);
-        verify(deepSeekClient).chatJson(eq("system"), userPromptCaptor.capture());
+        verify(deepSeekClient).chatJsonWithUsage(eq("system"), userPromptCaptor.capture());
         assertThat(userPromptCaptor.getValue()).hasSize(500);
         assertThat(result).hasValueSatisfying(value -> {
             assertThat(value.provider()).isEqualTo("deepseek");
@@ -67,6 +68,37 @@ class DefaultModelGatewayTest {
             assertThat(value.usage().promptChars()).isEqualTo(506);
             assertThat(value.usage().completionChars()).isEqualTo("{\"source\":\"DEEPSEEK\"}".length());
             assertThat(value.usage().totalChars()).isEqualTo(506 + "{\"source\":\"DEEPSEEK\"}".length());
+            assertThat(value.usage().providerPromptTokens()).isNull();
+            assertThat(value.usage().estimatedCostMicros()).isNull();
+            assertThat(value.usage().usageSource()).isEqualTo("CHAR_ESTIMATE");
+        });
+    }
+
+    @Test
+    void deepSeekProviderShouldRecordProviderUsageAndConfiguredCost() {
+        DeepSeekClient deepSeekClient = mock(DeepSeekClient.class);
+        when(deepSeekClient.chatJsonWithUsage(eq("system"), org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(Optional.of(new DeepSeekChatResult(
+                        "{\"source\":\"DEEPSEEK\"}",
+                        new DeepSeekChatResult.ProviderUsage(700, 300, 1000)
+                )));
+        ModelGatewayProperties properties = defaultProperties();
+        properties.setProvider("deepseek");
+        properties.setModelName("deepseek-test");
+        properties.setInputTokenPriceMicrosPer1k(100);
+        properties.setOutputTokenPriceMicrosPer1k(500);
+        properties.setCostCurrency("USD");
+        DefaultModelGateway gateway = newGateway(deepSeekClient, properties);
+
+        Optional<ModelGatewayResult> result = gateway.chatJson(request("请解析简历"));
+
+        assertThat(result).hasValueSatisfying(value -> {
+            assertThat(value.usage().usageSource()).isEqualTo("PROVIDER_USAGE");
+            assertThat(value.usage().providerPromptTokens()).isEqualTo(700);
+            assertThat(value.usage().providerCompletionTokens()).isEqualTo(300);
+            assertThat(value.usage().providerTotalTokens()).isEqualTo(1000);
+            assertThat(value.usage().estimatedCostMicros()).isEqualTo(220);
+            assertThat(value.usage().costCurrency()).isEqualTo("USD");
         });
     }
 

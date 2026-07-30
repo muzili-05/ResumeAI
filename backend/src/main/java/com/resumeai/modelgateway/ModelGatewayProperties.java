@@ -39,6 +39,26 @@ public class ModelGatewayProperties {
     @Max(20_000)
     private int maxPromptChars = 8_000;
 
+    /**
+     * 输入 token 每 1000 个的成本微单位。默认 0 表示只记录 token，不估算费用。
+     */
+    @Min(0)
+    @Max(10_000_000)
+    private long inputTokenPriceMicrosPer1k = 0;
+
+    /**
+     * 输出 token 每 1000 个的成本微单位。默认 0 表示只记录 token，不估算费用。
+     */
+    @Min(0)
+    @Max(10_000_000)
+    private long outputTokenPriceMicrosPer1k = 0;
+
+    /**
+     * 成本币种标签，只用于报告展示，不做汇率换算。
+     */
+    @NotBlank
+    private String costCurrency = "USD";
+
     public boolean isEnabled() {
         return enabled;
     }
@@ -69,5 +89,29 @@ public class ModelGatewayProperties {
 
     public void setMaxPromptChars(int maxPromptChars) {
         this.maxPromptChars = maxPromptChars;
+    }
+
+    public long getInputTokenPriceMicrosPer1k() {
+        return inputTokenPriceMicrosPer1k;
+    }
+
+    public void setInputTokenPriceMicrosPer1k(long inputTokenPriceMicrosPer1k) {
+        this.inputTokenPriceMicrosPer1k = inputTokenPriceMicrosPer1k;
+    }
+
+    public long getOutputTokenPriceMicrosPer1k() {
+        return outputTokenPriceMicrosPer1k;
+    }
+
+    public void setOutputTokenPriceMicrosPer1k(long outputTokenPriceMicrosPer1k) {
+        this.outputTokenPriceMicrosPer1k = outputTokenPriceMicrosPer1k;
+    }
+
+    public String getCostCurrency() {
+        return costCurrency;
+    }
+
+    public void setCostCurrency(String costCurrency) {
+        this.costCurrency = costCurrency;
     }
 }

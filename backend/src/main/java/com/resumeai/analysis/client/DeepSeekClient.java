@@ -72,6 +72,17 @@ public class DeepSeekClient {
      * @return 模型消息正文；未配置、超时、HTTP 错误或空响应时返回空
      */
     public Optional<String> chatJson(String systemPrompt, String userPrompt) {
+        return chatJsonWithUsage(systemPrompt, userPrompt).map(DeepSeekChatResult::content);
+    }
+
+    /**
+     * 请求 DeepSeek 生成 JSON 对象格式的回答，并保留 Provider 返回的 usage。
+     *
+     * @param systemPrompt 约束模型角色和输出结构的系统提示词
+     * @param userPrompt 包含具体业务输入的用户提示词
+     * @return 模型消息正文与可选 usage；未配置、超时、HTTP 错误或空响应时返回空
+     */
+    public Optional<DeepSeekChatResult> chatJsonWithUsage(String systemPrompt, String userPrompt) {
         if (apiKey == null || apiKey.isBlank()) {
             return Optional.empty();
         }
@@ -103,7 +114,7 @@ public class DeepSeekClient {
                 log.warn("event=deepseek_empty_response model={} reason=message_content_missing", model);
                 return Optional.empty();
             }
-            return Optional.of(content);
+            return Optional.of(new DeepSeekChatResult(content, readProviderUsage(response)));
         } catch (RestClientResponseException exception) {
             log.warn(
                     "event=deepseek_request_failed model={} status={} reason=http_error",
@@ -119,5 +130,35 @@ public class DeepSeekClient {
             );
             return Optional.empty();
         }
+    }
+
+    private DeepSeekChatResult.ProviderUsage readProviderUsage(JsonNode response) {
+        JsonNode usage = response.path("usage");
+        if (usage.isMissingNode() || usage.isNull()) {
+            return null;
+        }
+        JsonNode promptTokens = usage.get("prompt_tokens");
+        JsonNode completionTokens = usage.get("completion_tokens");
+        JsonNode totalTokens = usage.get("total_tokens");
+        if (!isNonNegativeInteger(promptTokens)
+                || !isNonNegativeInteger(completionTokens)
+                || !isNonNegativeInteger(totalTokens)) {
+            log.warn("event=deepseek_usage_ignored model={} reason=usage_fields_missing_or_invalid", model);
+            return null;
+        }
+        try {
+            return new DeepSeekChatResult.ProviderUsage(
+                    promptTokens.intValue(),
+                    completionTokens.intValue(),
+                    totalTokens.intValue()
+            );
+        } catch (IllegalArgumentException exception) {
+            log.warn("event=deepseek_usage_ignored model={} reason={}", model, exception.getMessage());
+            return null;
+        }
+    }
+
+    private boolean isNonNegativeInteger(JsonNode value) {
+        return value != null && value.canConvertToInt() && value.intValue() >= 0;
     }
 }
