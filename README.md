@@ -13,11 +13,13 @@ CareerPilot 是 AI 求职 Agent 项目，解决简历解析、JD 分析、证据
 | A3 | 完整验收通过 | 受控 Planner、白名单工具、预算/截止时间、ToolCall 审计 |
 | A4 | 完整验收通过 | Claim 事实门禁、人工确认、`WAITING_HUMAN` 与刷新恢复 |
 | A5 | 完整验收通过 | Transactional Outbox、独立 Runtime、ACK、幂等、DLQ、双实例恢复 |
-| A6.1 | 实现中 | `ModelGateway` 抽象、Provider 配置、无密钥降级门禁 |
+| A6.1 | 阶段验收通过 | `ModelGateway` 抽象、Provider 配置、无密钥降级门禁 |
+| A6.2 | 阶段验收通过 | 固定评测集、可重复评测执行器、一条命令验收 |
 
 A5 的准确边界：Runtime 是同一个后端 JAR 以无 Web 模式启动的独立进程，不是第二个 Maven
-服务；A5 验收是可靠性和故障正确性，不是生产容量或模型质量评测。A6.1 已开始把业务模型
-调用统一收口到 `ModelGateway`，但固定评测集、Token/成本统计和质量报告仍未完成。
+服务；A5 验收是可靠性和故障正确性，不是生产容量或模型质量评测。A6.1 已把业务模型
+调用统一收口到 `ModelGateway`，A6.2 已新增固定评测集；Token/成本统计、真实模型质量
+对比和质量报告仍未完成。
 
 ## 目录
 
@@ -67,3 +69,4 @@ pwsh -NoProfile -File .\scripts\verify-project.ps1
 - [A5.1 验收报告](docs/verification/phase-8-career-agent-a51-report.md)
 - [A5.2 验收报告](docs/verification/phase-9-career-agent-a52-report.md)
 - [A6.1 验收报告](docs/verification/phase-10-career-agent-a61-report.md)
+- [A6.2 验收报告](docs/verification/phase-11-career-agent-a62-report.md)
