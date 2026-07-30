@@ -16,7 +16,7 @@ CareerPilot 是 AI 求职 Agent 项目，解决简历解析、JD 分析、证据
 | A6.1 | 阶段验收通过 | `ModelGateway` 抽象、Provider 配置、无密钥降级门禁 |
 | A6.2 | 阶段验收通过 | 固定评测集、可重复评测执行器、一条命令验收 |
 | A6.3 | 阶段验收通过 | 模型调用字符级计量快照，尚非真实 Token/成本 |
-| A6.4 | 阶段验收通过 | Provider usage 字段、成本配置口径；无 usage 时显式标记字符估算 |
+| A6.4 | 阶段验收通过 | Provider usage 字段、成本配置口径、DeepSeek HTTP 合约测试；无 usage 时显式标记字符估算 |
 
 A5 的准确边界：Runtime 是同一个后端 JAR 以无 Web 模式启动的独立进程，不是第二个 Maven
 服务；A5 验收是可靠性和故障正确性，不是生产容量或模型质量评测。A6.1 已把业务模型
