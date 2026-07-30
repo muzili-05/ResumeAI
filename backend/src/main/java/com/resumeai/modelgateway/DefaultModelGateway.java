@@ -39,6 +39,7 @@ public class DefaultModelGateway implements ModelGateway {
             return Optional.empty();
         }
         String userPrompt = truncate(request.userPrompt(), properties.getMaxPromptChars());
+        int promptChars = request.systemPrompt().length() + userPrompt.length();
         long startedAt = modelGatewayClock.millis();
         Optional<String> content = deepSeekClient.chatJson(request.systemPrompt(), userPrompt);
         long latencyMs = Math.max(0, modelGatewayClock.millis() - startedAt);
@@ -58,7 +59,13 @@ public class DefaultModelGateway implements ModelGateway {
                         latencyMs
                 )
         );
-        return content.map(value -> new ModelGatewayResult(provider, properties.getModelName(), value, latencyMs));
+        return content.map(value -> new ModelGatewayResult(
+                provider,
+                properties.getModelName(),
+                value,
+                latencyMs,
+                new ModelGatewayUsage(promptChars, value.length(), promptChars + value.length())
+        ));
     }
 
     private String truncate(String value, int maxChars) {

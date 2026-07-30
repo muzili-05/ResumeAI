@@ -7,6 +7,7 @@ import com.resumeai.analysis.service.impl.AiCareerServiceImpl;
 import com.resumeai.modelgateway.ModelGateway;
 import com.resumeai.modelgateway.ModelGatewayRequest;
 import com.resumeai.modelgateway.ModelGatewayResult;
+import com.resumeai.modelgateway.ModelGatewayUsage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -103,7 +104,8 @@ class AiCareerServiceTest {
                   "source": "LOCAL_DEMO"
                 }
                 """,
-                12
+                12,
+                new ModelGatewayUsage(10, 20, 30)
         )));
         service = new AiCareerServiceImpl(modelGateway, new ObjectMapper());
 
@@ -137,7 +139,8 @@ class AiCareerServiceTest {
                   "source": "DEEPSEEK"
                 }
                 """,
-                9
+                9,
+                new ModelGatewayUsage(10, 20, 30)
         )));
         service = new AiCareerServiceImpl(modelGateway, new ObjectMapper());
 

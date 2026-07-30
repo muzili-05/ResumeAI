@@ -64,6 +64,9 @@ class DefaultModelGatewayTest {
             assertThat(value.modelName()).isEqualTo("deepseek-test");
             assertThat(value.content()).contains("DEEPSEEK");
             assertThat(value.latencyMs()).isZero();
+            assertThat(value.usage().promptChars()).isEqualTo(506);
+            assertThat(value.usage().completionChars()).isEqualTo("{\"source\":\"DEEPSEEK\"}".length());
+            assertThat(value.usage().totalChars()).isEqualTo(506 + "{\"source\":\"DEEPSEEK\"}".length());
         });
     }
 
