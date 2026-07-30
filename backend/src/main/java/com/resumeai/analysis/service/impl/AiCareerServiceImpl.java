@@ -58,7 +58,14 @@ public class AiCareerServiceImpl implements AiCareerService {
     public ResumeProfile parseResume(String resumeText) {
         String system = "你是资深技术招聘顾问。只返回 JSON，不要 Markdown。字段必须为 professionalSummary、skills、experiences、education、highlights、source。source 固定为 DEEPSEEK。";
         String user = "请结构化解析下面的简历。不要编造不存在的经历；skills/highlights 等字段必须是字符串数组。\n简历：\n" + limit(resumeText);
-        return ask("resume_parse", system, user, ResumeProfile.class, this::normalizeProfile, () -> fallbackProfile(resumeText));
+        return ask(
+                "resume_parse",
+                system,
+                user,
+                ResumeProfile.class,
+                value -> normalizeProfile(value, resumeText),
+                () -> fallbackProfile(resumeText)
+        );
     }
 
     /**
@@ -72,7 +79,8 @@ public class AiCareerServiceImpl implements AiCareerService {
     public ResumeOptimization optimizeResume(String resumeText, String jobDescription) {
         String system = "你是简历优化专家。只返回 JSON。字段为 score(0-100整数)、matchedSkills、missingSkills、optimizedSummary、rewrittenHighlights、suggestions、source。source 固定 DEEPSEEK。建议必须真实，不得虚构候选人经历。";
         String user = "根据 JD 分析并优化简历。\nJD：\n" + limit(jobDescription) + "\n简历：\n" + limit(resumeText);
-        return ask("resume_optimize", system, user, ResumeOptimization.class, this::normalizeOptimization,
+        return ask("resume_optimize", system, user, ResumeOptimization.class,
+                value -> normalizeOptimization(value, resumeText, jobDescription),
                 () -> fallbackOptimization(resumeText, jobDescription));
     }
 
@@ -252,13 +260,14 @@ public class AiCareerServiceImpl implements AiCareerService {
      * @param value DeepSeek 返回的简历资料
      * @return 可安全使用的简历资料
      */
-    private ResumeProfile normalizeProfile(ResumeProfile value) {
+    private ResumeProfile normalizeProfile(ResumeProfile value, String resumeText) {
         if (value == null) {
             throw new IllegalArgumentException("AI 简历解析结果为空");
         }
+        List<String> skills = mergeKnownSkills(safeList(value.skills()), resumeText);
         return new ResumeProfile(
                 textOrDefault(value.professionalSummary(), "待补充职业概述"),
-                safeList(value.skills()),
+                skills,
                 safeList(value.experiences()),
                 safeList(value.education()),
                 safeList(value.highlights()),
@@ -272,14 +281,21 @@ public class AiCareerServiceImpl implements AiCareerService {
      * @param value DeepSeek 返回的优化结果
      * @return 可安全使用的优化结果
      */
-    private ResumeOptimization normalizeOptimization(ResumeOptimization value) {
+    private ResumeOptimization normalizeOptimization(ResumeOptimization value, String resumeText, String jobDescription) {
         if (value == null) {
             throw new IllegalArgumentException("AI 简历优化结果为空");
         }
+        List<String> jdSkills = detectKnownSkills(jobDescription);
+        Set<String> resumeSkills = new LinkedHashSet<>(detectKnownSkills(resumeText));
+        List<String> deterministicMatched = jdSkills.stream().filter(resumeSkills::contains).toList();
+        List<String> deterministicMissing = jdSkills.stream().filter(skill -> !resumeSkills.contains(skill)).toList();
+        List<String> matchedSkills = mergeSkillLists(safeList(value.matchedSkills()), deterministicMatched);
+        List<String> missingSkills = mergeSkillLists(deterministicMissing, safeList(value.missingSkills()));
+        int score = Math.max(clampScore(value.score()), deterministicSkillScore(jdSkills, deterministicMatched));
         return new ResumeOptimization(
-                clampScore(value.score()),
-                safeList(value.matchedSkills()),
-                safeList(value.missingSkills()),
+                score,
+                matchedSkills,
+                missingSkills,
                 textOrDefault(value.optimizedSummary(), "请突出与目标岗位相关的真实项目经历。"),
                 safeList(value.rewrittenHighlights()),
                 safeList(value.suggestions()),
@@ -344,6 +360,63 @@ public class AiCareerServiceImpl implements AiCareerService {
     }
 
     /**
+     * 把简历原文中明确出现的内置技能补回模型结果，避免模型漏掉输入中已经存在的关键词。
+     * 该步骤只做“证据存在则补齐”，不推断、不扩写未知技能。
+     *
+     * @param modelSkills 模型返回的技能
+     * @param resumeText 简历原文
+     * @return 去重后的技能列表
+     */
+    private List<String> mergeKnownSkills(List<String> modelSkills, String resumeText) {
+        return mergeSkillLists(modelSkills, detectKnownSkills(resumeText));
+    }
+
+    /**
+     * 合并技能列表。若已有条目包含规范技能名，例如“framework：Spring Boot”，则不再重复追加
+     * “Spring Boot”。
+     *
+     * @param primary 优先保留的技能列表
+     * @param supplements 待补齐的规范技能
+     * @return 去重后的技能列表
+     */
+    private List<String> mergeSkillLists(List<String> primary, List<String> supplements) {
+        List<String> result = new ArrayList<>();
+        List<String> normalized = new ArrayList<>();
+        for (String value : primary) {
+            if (isBlank(value)) {
+                continue;
+            }
+            String text = value.trim();
+            result.add(text);
+            normalized.add(text.toLowerCase(Locale.ROOT));
+        }
+        for (String skill : supplements) {
+            if (isBlank(skill)) {
+                continue;
+            }
+            String normalizedSkill = skill.trim().toLowerCase(Locale.ROOT);
+            boolean alreadyPresent = normalized.stream().anyMatch(value -> value.contains(normalizedSkill));
+            if (!alreadyPresent) {
+                result.add(skill.trim());
+                normalized.add(normalizedSkill);
+            }
+        }
+        return result.stream().limit(20).toList();
+    }
+
+    /**
+     * 根据 JD 技能命中率计算结构化匹配基础分。真实模型可以给更高分，但不能低于字段层面已经
+     * 证明的技能匹配下界，避免 score 与 matchedSkills/missingSkills 自相矛盾。
+     *
+     * @param jdSkills JD 中识别出的技能
+     * @param matchedSkills 简历已命中的 JD 技能
+     * @return 技能匹配基础分
+     */
+    private int deterministicSkillScore(List<String> jdSkills, List<String> matchedSkills) {
+        return jdSkills.isEmpty() ? 65 : Math.min(96, 45 + matchedSkills.size() * 50 / jdSkills.size());
+    }
+
+    /**
      * 将评分限制在 0 到 100 之间。
      *
      * @param score 原始评分
@@ -405,7 +478,7 @@ public class AiCareerServiceImpl implements AiCareerService {
         Set<String> resumeSkills = new LinkedHashSet<>(detectKnownSkills(resumeText));
         List<String> matched = jdSkills.stream().filter(resumeSkills::contains).toList();
         List<String> missing = jdSkills.stream().filter(skill -> !resumeSkills.contains(skill)).toList();
-        int score = jdSkills.isEmpty() ? 65 : Math.min(96, 45 + matched.size() * 50 / jdSkills.size());
+        int score = deterministicSkillScore(jdSkills, matched);
         List<String> suggestions = new ArrayList<>();
         suggestions.add("项目经历按“背景-任务-行动-结果”组织，并补充可验证的量化指标。");
         if (!missing.isEmpty()) {

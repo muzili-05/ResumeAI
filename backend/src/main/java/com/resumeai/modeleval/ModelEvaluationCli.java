@@ -37,7 +37,7 @@ public final class ModelEvaluationCli {
             }
             throw new IllegalStateException("DEEPSEEK_API_KEY is empty; cannot run real provider evaluation.");
         }
-        ModelEvaluationDataset dataset = loadDataset(options.datasetPath());
+        ModelEvaluationDataset dataset = adaptDataset(loadDataset(options.datasetPath()), options);
         ModelGatewayProperties properties = new ModelGatewayProperties();
         properties.setProvider(options.provider());
         properties.setModelName(options.modelName());
@@ -80,6 +80,41 @@ public final class ModelEvaluationCli {
         }
     }
 
+    private static ModelEvaluationDataset adaptDataset(ModelEvaluationDataset dataset, CliOptions options) {
+        String expectedSource = options.expectedSource();
+        if (isBlank(expectedSource)) {
+            expectedSource = sourceForProvider(options.provider());
+        }
+        String finalExpectedSource = expectedSource;
+        return new ModelEvaluationDataset(
+                dataset.datasetVersion(),
+                options.provider(),
+                options.modelName(),
+                dataset.cases().stream()
+                        .map(testCase -> new ModelEvaluationCase(
+                                testCase.id(),
+                                testCase.type(),
+                                testCase.resumeText(),
+                                testCase.jobDescription(),
+                                testCase.question(),
+                                testCase.answer(),
+                                testCase.expectedSkills(),
+                                testCase.expectedMissingSkills(),
+                                testCase.expectedKeywords(),
+                                testCase.minScore(),
+                                finalExpectedSource
+                        ))
+                        .toList()
+        );
+    }
+
+    private static String sourceForProvider(String provider) {
+        if ("deepseek".equals(provider)) {
+            return "DEEPSEEK";
+        }
+        return "LOCAL_DEMO";
+    }
+
     private static void writeBlockedReport(CliOptions options, String reason) throws IOException {
         Map<String, Object> report = new LinkedHashMap<>();
         report.put("blocked", true);
@@ -112,7 +147,8 @@ public final class ModelEvaluationCli {
             Path datasetPath,
             Path outputPath,
             boolean allowMissingKey,
-            boolean failOnEvaluationFailure
+            boolean failOnEvaluationFailure,
+            String expectedSource
     ) {
         static CliOptions parse(String[] args) {
             Map<String, String> values = new LinkedHashMap<>();
@@ -140,7 +176,8 @@ public final class ModelEvaluationCli {
                     pathValue(values, "dataset"),
                     Path.of(value(values, "output", ".verification/a6-model-evaluation-report.json")),
                     Boolean.parseBoolean(value(values, "allow-missing-key", "false")),
-                    Boolean.parseBoolean(value(values, "fail-on-evaluation-failure", "true"))
+                    Boolean.parseBoolean(value(values, "fail-on-evaluation-failure", "true")),
+                    value(values, "expected-source", "")
             );
         }
 

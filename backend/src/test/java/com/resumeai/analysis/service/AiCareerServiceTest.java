@@ -109,10 +109,10 @@ class AiCareerServiceTest {
         )));
         service = new AiCareerServiceImpl(modelGateway, new ObjectMapper());
 
-        var result = service.optimizeResume("Java 项目", "Java 后端岗位");
+        var result = service.optimizeResume("Java 项目", "Java Redis 后端岗位");
 
         assertThat(result.score()).isEqualTo(100);
-        assertThat(result.matchedSkills()).isEmpty();
+        assertThat(result.matchedSkills()).containsExactly("Java");
         assertThat(result.missingSkills()).containsExactly("Redis");
         assertThat(result.suggestions()).containsExactly("保留真实经历");
         assertThat(result.optimizedSummary()).isNotBlank();
@@ -147,7 +147,7 @@ class AiCareerServiceTest {
         var profile = service.parseResume("Java Spring Boot MySQL");
 
         assertThat(profile.source()).isEqualTo("DEEPSEEK");
-        assertThat(profile.skills()).containsExactly("Java", "framework：Spring Boot");
+        assertThat(profile.skills()).containsExactly("Java", "framework：Spring Boot", "MySQL");
         assertThat(profile.experiences()).containsExactly(
                 "company：示例科技；role：后端开发实习生；achievement：接口耗时降低 30%");
         assertThat(profile.education()).containsExactly("school：示例大学；degree：本科");
