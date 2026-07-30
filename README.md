@@ -62,6 +62,20 @@ Set-Location D:\MyJobSpark\careerpilot-agent
 pwsh -NoProfile -File .\scripts\verify-project.ps1
 ```
 
+A6 固定评测与 Provider usage 合约验收：
+
+```powershell
+Set-Location D:\MyJobSpark\careerpilot-agent
+pwsh -NoProfile -File .\scripts\verify-a6-model-evaluation.ps1
+```
+
+真实 DeepSeek Provider smoke 需要非空 `DEEPSEEK_API_KEY`；没有 Key 时不要把结果写成通过：
+
+```powershell
+Set-Location D:\MyJobSpark\careerpilot-agent
+pwsh -NoProfile -File .\scripts\verify-a6-real-provider-smoke.ps1
+```
+
 ## 验收报告
 
 - [A1 验收报告](docs/verification/phase-4-career-agent-a1-report.md)
