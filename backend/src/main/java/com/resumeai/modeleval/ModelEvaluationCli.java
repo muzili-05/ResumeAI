@@ -61,7 +61,7 @@ public final class ModelEvaluationCli {
                 "modelName", options.modelName(),
                 "report", report
         ));
-        if (!report.passed()) {
+        if (!report.passed() && options.failOnEvaluationFailure()) {
             throw new IllegalStateException("Model evaluation failed: passedCases="
                     + report.passedCases() + "/" + report.totalCases());
         }
@@ -111,7 +111,8 @@ public final class ModelEvaluationCli {
             String costCurrency,
             Path datasetPath,
             Path outputPath,
-            boolean allowMissingKey
+            boolean allowMissingKey,
+            boolean failOnEvaluationFailure
     ) {
         static CliOptions parse(String[] args) {
             Map<String, String> values = new LinkedHashMap<>();
@@ -138,7 +139,8 @@ public final class ModelEvaluationCli {
                     value(values, "cost-currency", "USD"),
                     pathValue(values, "dataset"),
                     Path.of(value(values, "output", ".verification/a6-model-evaluation-report.json")),
-                    Boolean.parseBoolean(value(values, "allow-missing-key", "false"))
+                    Boolean.parseBoolean(value(values, "allow-missing-key", "false")),
+                    Boolean.parseBoolean(value(values, "fail-on-evaluation-failure", "true"))
             );
         }
 

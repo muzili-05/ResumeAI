@@ -21,7 +21,8 @@ CareerPilot 是 AI 求职 Agent 项目，解决简历解析、JD 分析、证据
 A5 的准确边界：Runtime 是同一个后端 JAR 以无 Web 模式启动的独立进程，不是第二个 Maven
 服务；A5 验收是可靠性和故障正确性，不是生产容量或模型质量评测。A6.1 已把业务模型
 调用统一收口到 `ModelGateway`，A6.2 已新增固定评测集，A6.3 已新增字符级计量快照，
-A6.4 已补齐 Provider usage 和成本配置口径；真实模型质量对比和质量报告仍未完成。
+A6.4 已补齐 Provider usage 和成本配置口径；DeepSeek 真实 Provider smoke 和真实报告生成已打通，
+但当前固定评测集下 DeepSeek 质量门禁未通过，不能写成真实模型质量对比已通过。
 
 ## 目录
 
@@ -81,11 +82,12 @@ A6 评测报告生成：
 ```powershell
 Set-Location D:\MyJobSpark\careerpilot-agent
 pwsh -NoProfile -File .\scripts\run-a6-model-evaluation-report.ps1 -Provider local-demo
-pwsh -NoProfile -File .\scripts\run-a6-model-evaluation-report.ps1 -Provider deepseek
+pwsh -NoProfile -File .\scripts\run-a6-model-evaluation-report.ps1 -Provider deepseek -AllowFailedEvaluation
 ```
 
 第二条需要非空 `DEEPSEEK_API_KEY`；无 Key 时会失败或在显式传入 `-AllowMissingKey` 后生成
-`blocked=true` 报告，不能写成真实模型质量对比通过。
+`blocked=true` 报告；有 Key 且传入 `-AllowFailedEvaluation` 时会保留真实 Provider 的失败报告。
+该参数不是“放水通过”，只用于审计失败原因。默认不传该参数时，质量门禁失败会让脚本失败退出。
 
 ## 验收报告
 
