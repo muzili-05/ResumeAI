@@ -10,6 +10,7 @@ import com.resumeai.ops.dlq.config.DlqAdminProperties;
 import com.resumeai.ops.dlq.mapper.DlqOperationAuditMapper;
 import com.resumeai.resume.config.ResumeRabbitProperties;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import com.resumeai.common.exception.BusinessException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.rabbit.core.RabbitAdmin;
@@ -97,6 +98,22 @@ class DlqAdminServiceTest {
                 any(byte[].class)
         );
         verify(channel).basicAck(7L, false);
+        verify(auditMapper).insertAudit(any());
+    }
+
+    @Test
+    void requeuesSourceMessageWhenReplayDoesNotReceiveBrokerConfirm() throws Exception {
+        GetResponse response = response("event-3", "payload".getBytes());
+        when(channel.basicGet("career.agent.dead.queue", false)).thenReturn(response);
+        when(channel.waitForConfirms(3_000L)).thenReturn(false);
+        doAnswer(invocation -> invocation.<ChannelCallback<?>>getArgument(0).doInRabbit(channel))
+                .when(rabbitTemplate).execute(any(ChannelCallback.class));
+
+        assertThatThrownBy(() -> service.replay("career.agent.dead.queue", 1, "ops", "retry"))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("DLQ 操作未完成");
+
+        verify(channel).basicNack(7L, false, true);
         verify(auditMapper).insertAudit(any());
     }
 

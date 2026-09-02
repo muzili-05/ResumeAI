@@ -1,7 +1,6 @@
 package com.resumeai.ops.dlq.service;
 
 import com.rabbitmq.client.AMQP;
-import com.rabbitmq.client.Channel;
 import com.rabbitmq.client.GetResponse;
 import com.resumeai.agent.config.AgentDispatchProperties;
 import com.resumeai.observability.ResumeAiMetrics;
@@ -21,7 +20,6 @@ import org.springframework.amqp.rabbit.core.RabbitAdmin;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
 
-import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
@@ -238,10 +236,7 @@ public class DlqAdminService {
                     .digest(payload == null ? new byte[0] : payload);
             return HexFormat.of().formatHex(digest);
         } catch (NoSuchAlgorithmException exception) {
-            return HexFormat.of().formatHex(
-                    Integer.toHexString(new String(payload == null ? new byte[0] : payload, StandardCharsets.UTF_8).hashCode())
-                            .getBytes(StandardCharsets.UTF_8)
-            );
+            throw new IllegalStateException("JVM 不支持 SHA-256", exception);
         }
     }
 

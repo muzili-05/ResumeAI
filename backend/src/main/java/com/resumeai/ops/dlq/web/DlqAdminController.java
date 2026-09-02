@@ -63,7 +63,10 @@ public class DlqAdminController {
     ) {
         authorization.require(authentication, token);
         return ApiResponse.ok(service.replay(
-                queue, request.limit() == null ? 1 : request.limit(), authentication.getName(), request.reason()
+                queue,
+                request.limit() == null ? 1 : request.limit(),
+                authentication.getName(),
+                request.reason()
         ));
     }
 
@@ -76,7 +79,10 @@ public class DlqAdminController {
     ) {
         authorization.require(authentication, token);
         return ApiResponse.ok(service.discard(
-                queue, request.limit() == null ? 1 : request.limit(), authentication.getName(), request.reason()
+                queue,
+                request.limit() == null ? 1 : request.limit(),
+                authentication.getName(),
+                request.reason()
         ));
     }
 }

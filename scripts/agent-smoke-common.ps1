@@ -41,8 +41,11 @@ function Resolve-AgentSmokePdf {
     param([AllowEmptyString()][string]$PdfPath)
 
     if ([string]::IsNullOrWhiteSpace($PdfPath)) {
-        $PdfPath = Get-ChildItem "$PSScriptRoot\..\data\resumes" -Filter *.pdf -File |
-            Select-Object -First 1 -ExpandProperty FullName
+        $defaultDirectory = Join-Path $PSScriptRoot "..\data\resumes"
+        if (Test-Path -LiteralPath $defaultDirectory -PathType Container) {
+            $PdfPath = Get-ChildItem -LiteralPath $defaultDirectory -Filter *.pdf -File |
+                Select-Object -First 1 -ExpandProperty FullName
+        }
     }
     if ([string]::IsNullOrWhiteSpace($PdfPath) -or
         -not (Test-Path -LiteralPath $PdfPath -PathType Leaf)) {
