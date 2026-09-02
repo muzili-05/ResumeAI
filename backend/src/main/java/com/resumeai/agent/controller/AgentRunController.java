@@ -2,7 +2,7 @@ package com.resumeai.agent.controller;
 
 import com.resumeai.agent.dto.AgentArtifactResponse;
 import com.resumeai.agent.dto.AgentRunDetailResponse;
-import com.resumeai.agent.service.AgentRunService;
+import com.resumeai.agent.service.run.AgentRunService;
 import com.resumeai.common.api.ApiResponse;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;

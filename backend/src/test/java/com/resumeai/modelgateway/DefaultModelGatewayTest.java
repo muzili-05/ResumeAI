@@ -1,7 +1,7 @@
 package com.resumeai.modelgateway;
 
-import com.resumeai.analysis.client.DeepSeekClient;
-import com.resumeai.analysis.client.DeepSeekChatResult;
+import com.resumeai.modelgateway.deepseek.DeepSeekClient;
+import com.resumeai.modelgateway.deepseek.DeepSeekChatResult;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -12,6 +12,8 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -28,7 +30,12 @@ class DefaultModelGatewayTest {
         Optional<ModelGatewayResult> result = gateway.chatJson(request("请解析简历"));
 
         assertThat(result).isEmpty();
-        verify(deepSeekClient, never()).chatJsonWithUsage(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString());
+        verify(deepSeekClient, never()).chatJsonWithUsage(
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(),
+                anyInt(),
+                anyDouble()
+        );
     }
 
     @Test
@@ -41,13 +48,19 @@ class DefaultModelGatewayTest {
         Optional<ModelGatewayResult> result = gateway.chatJson(request("请解析简历"));
 
         assertThat(result).isEmpty();
-        verify(deepSeekClient, never()).chatJsonWithUsage(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString());
+        verify(deepSeekClient, never()).chatJsonWithUsage(
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(),
+                anyInt(),
+                anyDouble()
+        );
     }
 
     @Test
     void deepSeekProviderShouldTruncateUserPromptAndReturnModelMetadata() {
         DeepSeekClient deepSeekClient = mock(DeepSeekClient.class);
-        when(deepSeekClient.chatJsonWithUsage(eq("system"), org.mockito.ArgumentMatchers.anyString()))
+        when(deepSeekClient.chatJsonWithUsage(
+                eq("system"), org.mockito.ArgumentMatchers.anyString(), eq(1200), eq(0.35d)))
                 .thenReturn(Optional.of(new DeepSeekChatResult("{\"source\":\"DEEPSEEK\"}", null)));
         ModelGatewayProperties properties = defaultProperties();
         properties.setProvider("deepseek");
@@ -58,7 +71,8 @@ class DefaultModelGatewayTest {
         Optional<ModelGatewayResult> result = gateway.chatJson(request("x".repeat(700)));
 
         ArgumentCaptor<String> userPromptCaptor = ArgumentCaptor.forClass(String.class);
-        verify(deepSeekClient).chatJsonWithUsage(eq("system"), userPromptCaptor.capture());
+        verify(deepSeekClient).chatJsonWithUsage(
+                eq("system"), userPromptCaptor.capture(), eq(1200), eq(0.35d));
         assertThat(userPromptCaptor.getValue()).hasSize(500);
         assertThat(result).hasValueSatisfying(value -> {
             assertThat(value.provider()).isEqualTo("deepseek");
@@ -77,7 +91,8 @@ class DefaultModelGatewayTest {
     @Test
     void deepSeekProviderShouldRecordProviderUsageAndConfiguredCost() {
         DeepSeekClient deepSeekClient = mock(DeepSeekClient.class);
-        when(deepSeekClient.chatJsonWithUsage(eq("system"), org.mockito.ArgumentMatchers.anyString()))
+        when(deepSeekClient.chatJsonWithUsage(
+                eq("system"), org.mockito.ArgumentMatchers.anyString(), eq(1200), eq(0.35d)))
                 .thenReturn(Optional.of(new DeepSeekChatResult(
                         "{\"source\":\"DEEPSEEK\"}",
                         new DeepSeekChatResult.ProviderUsage(700, 300, 1000)

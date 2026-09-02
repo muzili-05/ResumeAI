@@ -10,6 +10,7 @@ import com.resumeai.modelgateway.ModelGatewayResult;
 import com.resumeai.modelgateway.ModelGatewayUsage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.util.List;
 import java.util.Optional;
@@ -17,6 +18,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class AiCareerServiceTest {
@@ -47,6 +49,32 @@ class AiCareerServiceTest {
     }
 
     @Test
+    void shouldExcludeSoftSkillsFromMatchingScoreAndMissingSkills() {
+        var result = service.optimizeResume(
+                "Java 项目开发，能够承受工作压力",
+                "要求掌握 Java、Redis，抗压能力强，具备良好沟通能力和责任心"
+        );
+
+        assertThat(result.score()).isEqualTo(50);
+        assertThat(result.matchedSkills()).containsExactly("Java");
+        assertThat(result.missingSkills()).containsExactly("Redis");
+        assertThat(result.matchedSkills()).noneMatch(item -> item.contains("抗压"));
+        assertThat(result.missingSkills()).noneMatch(item -> item.contains("沟通"));
+    }
+
+    @Test
+    void shouldNotMatchTechnologyNamesAsSubstrings() {
+        var result = service.optimizeResume(
+                "JavaScript 与 MongoDB 项目经验",
+                "要求掌握 Java 和 Go"
+        );
+
+        assertThat(result.matchedSkills()).isEmpty();
+        assertThat(result.missingSkills()).containsExactly("Java", "Go");
+        assertThat(result.score()).isZero();
+    }
+
+    @Test
     void shouldGenerateQuestionAndEvaluateAnswer() {
         var question = service.nextQuestion(new InterviewQuestionRequest(
                 "Java Spring Boot 微服务项目", "Java 后端工程师", List.of()));
@@ -73,6 +101,100 @@ class AiCareerServiceTest {
         assertThat(evaluation.strengths()).isEmpty();
         assertThat(evaluation.feedback()).contains("无效");
         assertThat(evaluation.source()).isEqualTo("LOCAL_DEMO");
+    }
+
+    @Test
+    void shouldCapDeepSeekScoreForLowInformationAnswer() {
+        ModelGateway modelGateway = mock(ModelGateway.class);
+        when(modelGateway.chatJson(any(ModelGatewayRequest.class))).thenReturn(Optional.of(new ModelGatewayResult(
+                "deepseek",
+                "deepseek-v4-flash",
+                """
+                {
+                  "score": 64,
+                  "feedback": "回答基本正确",
+                  "strengths": ["表达清晰"],
+                  "improvements": ["补充细节"],
+                  "followUpHint": "继续追问",
+                  "source": "DEEPSEEK"
+                }
+                """,
+                8,
+                new ModelGatewayUsage(10, 20, 30)
+        )));
+        service = new AiCareerServiceImpl(modelGateway, new ObjectMapper());
+
+        var evaluation = service.evaluateAnswer(new InterviewEvaluationRequest(
+                "Java Spring Boot 项目",
+                "Java 后端工程师",
+                "请说明如何排查线上慢查询",
+                "不知道不知道不知道不知道",
+                List.of()
+        ));
+
+        assertThat(evaluation.score()).isEqualTo(10);
+        assertThat(evaluation.strengths()).isEmpty();
+        assertThat(evaluation.feedback()).contains("缺少");
+        assertThat(evaluation.improvements()).first().asString().contains("正面回答");
+    }
+
+    @Test
+    void shouldKeepDeepSeekScoreForDetailedEvidenceBasedAnswer() {
+        ModelGateway modelGateway = mock(ModelGateway.class);
+        when(modelGateway.chatJson(any(ModelGatewayRequest.class))).thenReturn(Optional.of(new ModelGatewayResult(
+                "deepseek",
+                "deepseek-v4-flash",
+                """
+                {
+                  "score": 86,
+                  "feedback": "回答包含完整证据链",
+                  "strengths": ["技术细节充分"],
+                  "improvements": ["补充替代方案"],
+                  "followUpHint": "追问容量规划",
+                  "source": "DEEPSEEK"
+                }
+                """,
+                8,
+                new ModelGatewayUsage(10, 20, 30)
+        )));
+        service = new AiCareerServiceImpl(modelGateway, new ObjectMapper());
+
+        var evaluation = service.evaluateAnswer(new InterviewEvaluationRequest(
+                "Java Spring Boot MySQL Redis 项目",
+                "Java 后端工程师",
+                "请说明如何排查线上慢查询",
+                "我先通过监控确认数据库响应时间异常，再结合 MySQL 慢查询日志和执行计划定位缺少索引的问题。"
+                        + "我负责设计联合索引并在预发布环境回归，接口 P95 从 820 毫秒降到 130 毫秒；同时增加 Redis 缓存和告警，"
+                        + "最终将数据库 CPU 峰值降低 35%，并记录了索引写放大的取舍。",
+                List.of()
+        ));
+
+        assertThat(evaluation.score()).isEqualTo(86);
+        assertThat(evaluation.strengths()).containsExactly("技术细节充分");
+    }
+
+    @Test
+    void shouldKeepCurrentQuestionAndAnswerAtTheFrontOfLongEvaluationPrompt() {
+        ModelGateway modelGateway = mock(ModelGateway.class);
+        when(modelGateway.chatJson(any(ModelGatewayRequest.class))).thenReturn(Optional.empty());
+        service = new AiCareerServiceImpl(modelGateway, new ObjectMapper());
+        String question = "请解释这次慢查询优化中你本人做了什么";
+        String answer = "我先分析执行计划，再补充联合索引，并把 P95 从 820 毫秒降低到 130 毫秒。";
+
+        service.evaluateAnswer(new InterviewEvaluationRequest(
+                "简历".repeat(12_000),
+                "岗位".repeat(12_000),
+                question,
+                answer,
+                List.of()
+        ));
+
+        ArgumentCaptor<ModelGatewayRequest> captor = ArgumentCaptor.forClass(ModelGatewayRequest.class);
+        verify(modelGateway).chatJson(captor.capture());
+        String actualPrompt = captor.getValue().userPrompt();
+        assertThat(actualPrompt).startsWith("当前问题：");
+        assertThat(actualPrompt).contains(question, answer);
+        assertThat(actualPrompt.indexOf(answer)).isLessThan(500);
     }
 
     @Test
@@ -111,7 +233,7 @@ class AiCareerServiceTest {
 
         var result = service.optimizeResume("Java 项目", "Java Redis 后端岗位");
 
-        assertThat(result.score()).isEqualTo(100);
+        assertThat(result.score()).isEqualTo(50);
         assertThat(result.matchedSkills()).containsExactly("Java");
         assertThat(result.missingSkills()).containsExactly("Redis");
         assertThat(result.suggestions()).containsExactly("保留真实经历");

@@ -5,8 +5,10 @@ import com.resumeai.interview.dto.InterviewSessionResponse;
 import com.resumeai.interview.dto.StartInterviewRequest;
 import com.resumeai.interview.dto.SubmitAnswerRequest;
 import com.resumeai.interview.service.MockInterviewService;
+import com.resumeai.observability.ResumeAiMetrics;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
+import org.springframework.beans.factory.annotation.Autowired;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,19 +17,32 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import org.springframework.http.MediaType;
 import org.springframework.validation.annotation.Validated;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * MockInterviewController 提供对应业务的 HTTP 接口并封装统一响应。
  */
 @RestController
-@RequiredArgsConstructor
 @RequestMapping("/api/interviews/sessions")
 @Validated
 public class MockInterviewController {
     private final MockInterviewService mockInterviewService;
+    private final ResumeAiMetrics metrics;
+
+    public MockInterviewController(MockInterviewService mockInterviewService) {
+        this(mockInterviewService, null);
+    }
+
+    @Autowired
+    public MockInterviewController(MockInterviewService mockInterviewService, ResumeAiMetrics metrics) {
+        this.mockInterviewService = mockInterviewService;
+        this.metrics = metrics;
+    }
 
     /**
      * 创建并启动一场模拟面试。
@@ -62,6 +77,33 @@ public class MockInterviewController {
             Authentication authentication
     ) {
         return ApiResponse.ok(mockInterviewService.answer(id, request.answer(), authentication.getName()));
+    }
+
+    /**
+     * 以 SSE 推送回答处理阶段和最终结果，前端可在长耗时 AI 调用期间即时显示状态。
+     */
+    @PostMapping(value = "/{id}/answers/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter answerStream(
+            @PathVariable @Positive Long id,
+            @Valid @RequestBody SubmitAnswerRequest request,
+            Authentication authentication
+    ) {
+        SseEmitter emitter = new SseEmitter(60_000L);
+        if (metrics != null) metrics.sseRequest("accepted");
+        CompletableFuture.runAsync(() -> {
+            try {
+                emitter.send(SseEmitter.event().name("status").data("processing"));
+                InterviewSessionResponse result = mockInterviewService.answer(id, request.answer(), authentication.getName());
+                emitter.send(SseEmitter.event().name("result").data(ApiResponse.ok(result)));
+                emitter.complete();
+            } catch (Exception exception) {
+                if (metrics != null) metrics.sseRequest("error");
+                try { emitter.send(SseEmitter.event().name("error").data("answer_failed")); } catch (Exception ignored) { }
+                emitter.completeWithError(exception);
+            }
+        });
+        emitter.onTimeout(emitter::complete);
+        return emitter;
     }
 
     /**

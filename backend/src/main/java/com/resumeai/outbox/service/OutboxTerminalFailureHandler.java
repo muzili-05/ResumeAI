@@ -15,6 +15,8 @@ import com.resumeai.resume.model.ResumeStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
 
@@ -48,11 +50,9 @@ public class OutboxTerminalFailureHandler {
         if (resume == null || !ResumeStatus.PROCESSING.name().equals(resume.getStatus())) {
             return;
         }
-        resume.setStatus(ResumeStatus.FAILED.name());
-        resume.setErrorMessage("解析任务多次发送失败，请稍后重新上传");
-        resume.setUpdateTime(LocalDateTime.now());
-        if (resumeMapper.updateById(resume) > 0) {
-            cacheService.evictDetail(resume.getOwnerUsername(), resume.getId());
+        String errorMessage = "解析任务多次发送失败，请稍后重新上传";
+        if (resumeMapper.markProcessingFailed(resume.getId(), errorMessage, LocalDateTime.now()) > 0) {
+            evictResumeAfterCommit(resume.getOwnerUsername(), resume.getId());
             log.error("event=outbox_terminal_failure eventId={} resumeId={}",
                     event.getEventId(), event.getAggregateId());
         }
@@ -110,5 +110,18 @@ public class OutboxTerminalFailureHandler {
                 message.jobId(),
                 message.runId()
         );
+    }
+
+    private void evictResumeAfterCommit(String ownerUsername, Long resumeId) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            cacheService.evictDetail(ownerUsername, resumeId);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                cacheService.evictDetail(ownerUsername, resumeId);
+            }
+        });
     }
 }

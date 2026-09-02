@@ -104,14 +104,14 @@ describe('ResumeUploadView', () => {
     wrapper.unmount()
   })
 
-  it('解析完成的简历同时提供详情和 JD 优化入口', async () => {
+  it('解析完成的简历同时提供详情和岗位匹配分析入口', async () => {
     resumeApi.listResumes.mockResolvedValue(page([resume({ id: 8, status: 'PARSED' })]))
 
     const wrapper = mount(ResumeUploadView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
     expect(wrapper.text()).toContain('查看详情')
-    expect(wrapper.text()).toContain('JD 优化')
+    expect(wrapper.text()).toContain('岗位匹配分析')
     expect(wrapper.text()).toContain('删除')
     wrapper.unmount()
   })

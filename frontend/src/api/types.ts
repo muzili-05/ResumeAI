@@ -352,20 +352,6 @@ export interface GapReport {
   findings: GapFinding[]
 }
 
-export interface BrowserImportToken {
-  token: string
-  expiresAt: string
-}
-
-export interface ImportedJob {
-  id: number
-  jobTitle: string
-  companyName: string | null
-  jobDescription: string
-  sourceUrl: string | null
-  createdAt: string
-}
-
 export interface InterviewTurn {
   id: number
   turnNo: number
@@ -375,6 +361,7 @@ export interface InterviewTurn {
   feedback: string
   strengths: string[]
   improvements: string[]
+  evaluationSource: string
   createTime: string
 }
 

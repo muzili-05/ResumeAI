@@ -63,13 +63,16 @@ public class ResumeAnalysisServiceImpl implements ResumeAnalysisService {
             );
         }
 
-        cacheService.putOptimization(
-                username,
-                id,
-                resume.updatedAt(),
-                jd,
-                response.data()
-        );
+        // 模型故障时的 LOCAL_DEMO 只是临时降级结果，不应缓存 30 分钟掩盖模型恢复。
+        if (!"LOCAL_DEMO".equalsIgnoreCase(response.data().source())) {
+            cacheService.putOptimization(
+                    username,
+                    id,
+                    resume.updatedAt(),
+                    jd,
+                    response.data()
+            );
+        }
         return response.data();
     }
 }

@@ -238,8 +238,10 @@ onBeforeUnmount(() => {
     <header class="page-heading">
       <div>
         <span class="eyebrow">RESUME CENTER</span>
-        <h1>简历管理</h1>
-        <p class="muted">上传简历后，先查看解析详情，再按目标岗位单独进行 JD 优化。</p>
+        <h1>简历与 JD 分析</h1>
+        <p class="muted">
+          上传简历并完成解析后，可结合目标岗位 JD 生成匹配评分、技能差距和优化建议。
+        </p>
       </div>
       <el-tag type="info">上传 → 异步解析 → 查看详情 → JD 优化</el-tag>
     </header>
@@ -333,7 +335,7 @@ onBeforeUnmount(() => {
               type="success"
               @click="goToOptimize(scope.row.id)"
             >
-              JD 优化
+              岗位匹配分析
             </el-button>
             <el-button
               link

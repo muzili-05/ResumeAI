@@ -265,12 +265,38 @@ public class MockInterviewServiceImpl implements MockInterviewService {
         session.setStatus("COMPLETED");
         session.setCurrentQuestion(null);
         session.setOverallScore(average);
-        session.setSummary(average.doubleValue() >= 80
-                ? "整体表现良好，回答具备技术深度；继续加强量化结果和方案权衡。"
-                : "基础能力已体现，建议重点补强 STAR 表达、项目细节和技术取舍。"
-        );
+        session.setSummary(buildSummary(average, turns));
         session.setFinishedAt(LocalDateTime.now());
         sessionMapper.updateById(session);
+    }
+
+    /**
+     * 使用已经持久化的逐轮评价生成确定性报告，不额外依赖模型服务。
+     * 这样即使模型在面试结束时不可用，用户仍能拿到包含得分、优势和改进项的总结。
+     */
+    private String buildSummary(BigDecimal average, List<InterviewTurnEntity> turns) {
+        List<String> strengths = turns.stream()
+                .flatMap(turn -> fromJson(turn.getStrengths()).stream())
+                .filter(value -> value != null && !value.isBlank())
+                .distinct()
+                .limit(3)
+                .toList();
+        List<String> improvements = turns.stream()
+                .flatMap(turn -> fromJson(turn.getImprovements()).stream())
+                .filter(value -> value != null && !value.isBlank())
+                .distinct()
+                .limit(3)
+                .toList();
+
+        String level = average.doubleValue() >= 80
+                ? "整体表现良好"
+                : average.doubleValue() >= 60 ? "基础能力已体现" : "当前回答仍需系统补强";
+        String strengthText = strengths.isEmpty() ? "暂未识别出稳定优势" : String.join("；", strengths);
+        String improvementText = improvements.isEmpty()
+                ? "建议补充 STAR 结构、项目细节和量化结果"
+                : String.join("；", improvements);
+        return "共完成 " + turns.size() + " 轮，综合评分 " + average.toPlainString() + " 分。"
+                + level + "。优势：" + strengthText + "。待提升：" + improvementText + "。";
     }
 
     private InterviewSessionResponse persistAnswer(
@@ -333,6 +359,7 @@ public class MockInterviewServiceImpl implements MockInterviewService {
         turn.setFeedback(evaluation.feedback());
         turn.setStrengths(toJson(evaluation.strengths()));
         turn.setImprovements(toJson(evaluation.improvements()));
+        turn.setEvaluationSource(evaluation.source());
         turn.setCreateTime(LocalDateTime.now());
         return turn;
     }
@@ -422,6 +449,7 @@ public class MockInterviewServiceImpl implements MockInterviewService {
                 turn.getFeedback(),
                 fromJson(turn.getStrengths()),
                 fromJson(turn.getImprovements()),
+                turn.getEvaluationSource(),
                 turn.getCreateTime()
         );
     }

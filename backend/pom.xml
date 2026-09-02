@@ -25,6 +25,9 @@
         <pdfbox.version>3.0.3</pdfbox.version>
         <jjwt.version>0.12.6</jjwt.version>
         <json-schema-validator.version>2.0.4</json-schema-validator.version>
+        <resilience4j.version>2.2.0</resilience4j.version>
+        <!-- LangChain4j stable line; JDK 17 is supported by the project. -->
+        <langchain4j.version>1.15.1</langchain4j.version>
     </properties>
 
     <dependencies>
@@ -55,6 +58,33 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-mysql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.resilience4j</groupId>
+            <artifactId>resilience4j-spring-boot3</artifactId>
+            <version>${resilience4j.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j</artifactId>
+            <version>${langchain4j.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j-ollama</artifactId>
+            <version>${langchain4j.version}</version>
         </dependency>
         <dependency>
             <groupId>com.baomidou</groupId>

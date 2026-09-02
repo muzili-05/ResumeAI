@@ -30,6 +30,10 @@ public enum ErrorCode {
     RESOURCE_STATE_CONFLICT(HttpStatus.CONFLICT, "资源当前状态不允许该操作"),
     /** 同一业务请求被重复提交。 */
     DUPLICATE_SUBMISSION(HttpStatus.CONFLICT, "请勿重复提交"),
+    /** 请求频率超过当前接口允许的上限。 */
+    RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "请求过于频繁，请稍后重试"),
+    /** 限流存储暂时不可用，无法安全处理高成本请求。 */
+    RATE_LIMIT_BACKEND_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "服务暂时繁忙，请稍后重试"),
     /** 外部服务或内部能力调用失败。 */
     UPSTREAM_SERVICE_ERROR(HttpStatus.BAD_GATEWAY, "上游服务暂时不可用"),
     /** 未预期的服务器内部错误。 */

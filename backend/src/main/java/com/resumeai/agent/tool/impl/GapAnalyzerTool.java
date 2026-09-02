@@ -6,6 +6,7 @@ import com.resumeai.agent.tool.AgentToolContract;
 import com.resumeai.agent.tool.AgentToolContracts;
 import com.resumeai.agent.tool.EvidenceTraceabilityValidator;
 import com.resumeai.agent.tool.model.GapAnalysisModels;
+import com.resumeai.agent.tool.model.JdAnalysisModels;
 import com.resumeai.agent.tool.model.ResumeEvidenceModels;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -50,13 +51,17 @@ public class GapAnalyzerTool
     ) {
         List<GapAnalysisModels.Finding> findings = input.jdProfile().requirements()
                 .stream()
+                .filter(requirement ->
+                        requirement.category() == JdAnalysisModels.Category.TECHNICAL)
                 .map(requirement -> finding(requirement, input.evidenceSet().evidence()))
                 .toList();
         int matched = count(findings, GapAnalysisModels.EvidenceStatus.MATCHED);
         int partial = count(findings, GapAnalysisModels.EvidenceStatus.PARTIAL);
         int unknown = count(findings, GapAnalysisModels.EvidenceStatus.UNKNOWN);
         int total = findings.size();
-        int score = Math.round((matched * 100F + partial * 50F) / total);
+        int score = total == 0
+                ? 0
+                : Math.round((matched * 100F + partial * 50F) / total);
         GapAnalysisModels.GapReport report = new GapAnalysisModels.GapReport(
                 input.jdProfileArtifactId(),
                 input.evidenceArtifactId(),

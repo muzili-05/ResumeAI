@@ -15,6 +15,7 @@ public record InterviewTurnResponse(
         String feedback,
         List<String> strengths,
         List<String> improvements,
+        String evaluationSource,
         LocalDateTime createTime
 ) {
 }

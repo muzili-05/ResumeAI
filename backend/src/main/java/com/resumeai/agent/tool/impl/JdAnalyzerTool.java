@@ -88,6 +88,11 @@ public class JdAnalyzerTool
 
     private JdAnalysisModels.Category category(String source) {
         String value = AgentTermNormalizer.normalize(source);
+        // 只要同一条要求中出现明确技术栈，就把它作为技术要求处理；
+        // “3 年经验”“负责开发”等修饰语本身不参与后续匹配。
+        if (!AgentTermNormalizer.extractTechnicalStackTerms(source).isEmpty()) {
+            return JdAnalysisModels.Category.TECHNICAL;
+        }
         if (containsAny(value, "本科", "硕士", "学历", "学位", "大专", "专科")) {
             return JdAnalysisModels.Category.EDUCATION;
         }
@@ -96,10 +101,6 @@ public class JdAnalyzerTool
         }
         if (containsAny(value, "经验", "年", "项目", "生产实践", "实战")) {
             return JdAnalysisModels.Category.EXPERIENCE;
-        }
-        if (!AgentTermNormalizer.extractTerms(source).isEmpty()
-                || containsAny(value, "熟悉", "掌握", "技术", "框架", "中间件")) {
-            return JdAnalysisModels.Category.TECHNICAL;
         }
         return JdAnalysisModels.Category.OTHER;
     }
@@ -132,8 +133,11 @@ public class JdAnalyzerTool
                 || AgentTermNormalizer.isNegatedAssertion(source)) {
             return List.of();
         }
-        LinkedHashSet<String> values =
-                new LinkedHashSet<>(AgentTermNormalizer.extractTerms(source));
+        LinkedHashSet<String> values = new LinkedHashSet<>(
+                category == JdAnalysisModels.Category.TECHNICAL
+                        ? AgentTermNormalizer.extractTechnicalStackTerms(source)
+                        : AgentTermNormalizer.extractTerms(source)
+        );
         if (category == JdAnalysisModels.Category.EDUCATION) {
             values.add("domain:education");
         }

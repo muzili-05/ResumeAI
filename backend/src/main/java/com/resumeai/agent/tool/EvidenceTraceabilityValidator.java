@@ -92,13 +92,16 @@ public class EvidenceTraceabilityValidator {
                 "差距报告 JD 版本不一致");
         require(evidenceSet.resumeContentVersion().equals(report.resumeContentVersion()),
                 "差距报告简历版本不一致");
-        require(report.totalRequirements() == profile.requirements().size(),
-                "差距报告未覆盖全部 JD 条目");
-        require(report.findings().size() == profile.requirements().size(),
-                "每个 JD 条目必须恰好有一个判断");
+        var technicalRequirements = profile.requirements().stream()
+                .filter(item -> item.category() == JdAnalysisModels.Category.TECHNICAL)
+                .toList();
+        require(report.totalRequirements() == technicalRequirements.size(),
+                "差距报告未覆盖全部技术栈条目");
+        require(report.findings().size() == technicalRequirements.size(),
+                "每个技术栈条目必须恰好有一个判断");
 
         Map<String, JdAnalysisModels.Requirement> requirements = new HashMap<>();
-        profile.requirements().forEach(item ->
+        technicalRequirements.forEach(item ->
                 require(requirements.put(item.requirementId(), item) == null,
                         "JD requirementId 重复"));
         Map<String, ResumeEvidenceModels.Evidence> evidenceById = new HashMap<>();
@@ -166,9 +169,12 @@ public class EvidenceTraceabilityValidator {
         require(matched == report.matchedCount(), "MATCHED 统计不一致");
         require(partial == report.partialCount(), "PARTIAL 统计不一致");
         require(unknown == report.unknownCount(), "UNKNOWN 统计不一致");
-        int expectedScore = Math.round(
-                (matched * 100F + partial * 50F) / report.totalRequirements()
-        );
+        int expectedScore = report.totalRequirements() == 0
+                ? 0
+                : Math.round(
+                        (matched * 100F + partial * 50F)
+                                / report.totalRequirements()
+                );
         require(expectedScore == report.score(), "差距报告分数计算不一致");
     }
 

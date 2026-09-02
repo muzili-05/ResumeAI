@@ -139,7 +139,7 @@ public class ResumeServiceImpl
         if (!removeById(id)) {
             throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "简历不存在");
         }
-        cacheService.evictDetail(username, id);
+        evictDetailAfterCommit(username, id);
         deleteStoredFileAfterCommit(entity.getFilePath());
         log.info("event=resume_deleted resumeId={} username={}", id, username);
     }
@@ -283,6 +283,22 @@ public class ResumeServiceImpl
             @Override
             public void afterCommit() {
                 delete(path);
+            }
+        });
+    }
+
+    /**
+     * 数据库提交后再删除缓存，防止并发读在事务提交前回源旧数据并把已删除简历重新写回 Redis。
+     */
+    private void evictDetailAfterCommit(String username, Long resumeId) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            cacheService.evictDetail(username, resumeId);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                cacheService.evictDetail(username, resumeId);
             }
         });
     }

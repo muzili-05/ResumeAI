@@ -50,7 +50,7 @@ class ResumeAnalysisServiceImplTest {
     }
 
     @Test
-    void shouldCallAiOnCacheMissAndStoreSuccessfulResult() {
+    void shouldNotCacheLocalDemoResultOnCacheMiss() {
         ResumeDetail resume = resume();
         AnalysisModels.ResumeOptimization result = optimization();
         when(resumeService.findById(42L, "alice")).thenReturn(Optional.of(resume));
@@ -60,6 +60,22 @@ class ResumeAnalysisServiceImplTest {
 
         assertThat(service.optimize(42L, "Java Redis", "alice"))
                 .isEqualTo(result);
+
+        verify(cacheService, never()).putOptimization(
+                any(), any(), any(), any(), any()
+        );
+    }
+
+    @Test
+    void shouldCacheDeepSeekResultOnCacheMiss() {
+        ResumeDetail resume = resume();
+        AnalysisModels.ResumeOptimization result = optimization("DEEPSEEK");
+        when(resumeService.findById(42L, "alice")).thenReturn(Optional.of(resume));
+        when(cacheService.getOptimization("alice", 42L, resume.updatedAt(), "Java Redis"))
+                .thenReturn(Optional.empty());
+        when(analysisClient.optimize(any())).thenReturn(ApiResponse.ok(result));
+
+        assertThat(service.optimize(42L, "Java Redis", "alice")).isEqualTo(result);
 
         verify(cacheService).putOptimization(
                 "alice",
@@ -86,6 +102,10 @@ class ResumeAnalysisServiceImplTest {
     }
 
     private AnalysisModels.ResumeOptimization optimization() {
+        return optimization("LOCAL_DEMO");
+    }
+
+    private AnalysisModels.ResumeOptimization optimization(String source) {
         return new AnalysisModels.ResumeOptimization(
                 88,
                 List.of("Java"),
@@ -93,7 +113,7 @@ class ResumeAnalysisServiceImplTest {
                 "优化摘要",
                 List.of("优化亮点"),
                 List.of("补充真实数据"),
-                "LOCAL_DEMO"
+                source
         );
     }
 }

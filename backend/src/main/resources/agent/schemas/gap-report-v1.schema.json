@@ -27,13 +27,13 @@
       "pattern": "^rv_[0-9a-f]{64}$"
     },
     "score": {"type": "integer", "minimum": 0, "maximum": 100},
-    "totalRequirements": {"type": "integer", "minimum": 1},
+    "totalRequirements": {"type": "integer", "minimum": 0},
     "matchedCount": {"type": "integer", "minimum": 0},
     "partialCount": {"type": "integer", "minimum": 0},
     "unknownCount": {"type": "integer", "minimum": 0},
     "findings": {
       "type": "array",
-      "minItems": 1,
+      "minItems": 0,
       "maxItems": 100,
       "items": {
         "type": "object",

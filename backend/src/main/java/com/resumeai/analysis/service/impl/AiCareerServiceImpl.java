@@ -14,9 +14,12 @@ import com.resumeai.analysis.model.AiModels.ResumeProfile;
 import com.resumeai.analysis.service.AiCareerService;
 import com.resumeai.modelgateway.ModelGateway;
 import com.resumeai.modelgateway.ModelGatewayRequest;
+import com.resumeai.rag.RagSearchResult;
+import com.resumeai.rag.RagService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -29,6 +32,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 /**
  * AI 职业分析能力的默认实现。
@@ -41,12 +45,30 @@ import java.util.function.Supplier;
 @Slf4j
 public class AiCareerServiceImpl implements AiCareerService {
     private static final List<String> KNOWN_SKILLS = List.of(
-            "Java", "Spring Boot", "Spring Cloud", "MySQL", "Redis", "Docker", "Vue",
-            "JWT", "MyBatis", "Kafka", "RabbitMQ", "Kubernetes", "微服务", "Linux"
+            "Java", "JavaScript", "TypeScript", "Python", "Go", "C#", "Spring Boot",
+            "Spring Cloud", "MySQL", "Redis", "Docker", "Vue", "React", "Node.js",
+            "JWT", "MyBatis", "MyBatis-Plus", "Kafka", "RabbitMQ", "RocketMQ",
+            "Kubernetes", "Dubbo", "Nacos", "Elasticsearch", "Maven", "Git", "Jenkins",
+            "Nginx", "JUnit", "Prometheus", "Grafana", "微服务", "Linux"
+    );
+    private static final List<String> NON_TECHNICAL_MATCH_TERMS = List.of(
+            "抗压", "沟通", "责任心", "团队协作", "学习能力", "自驱", "表达能力",
+            "communication", "teamwork", "pressure", "responsibility"
+    );
+    private static final List<String> LOW_INFORMATION_ANSWER_TERMS = List.of(
+            "不知道", "不清楚", "不会", "不了解", "没做过", "没有经验", "没经验",
+            "随便", "无可奉告", "不知道怎么回答", "i don't know", "idk"
     );
 
     private final ModelGateway modelGateway;
     private final ObjectMapper objectMapper;
+    private RagService ragService;
+
+    /** RAG 为可选能力，未配置 Qdrant/Embedding 时保持现有规则与模型流程不变。 */
+    @Autowired(required = false)
+    void setRagService(RagService ragService) {
+        this.ragService = ragService;
+    }
 
     /**
      * 使用招聘顾问 Prompt 将简历文本解析为结构化资料。
@@ -77,8 +99,9 @@ public class AiCareerServiceImpl implements AiCareerService {
      */
     @Override
     public ResumeOptimization optimizeResume(String resumeText, String jobDescription) {
-        String system = "你是简历优化专家。只返回 JSON。字段为 score(0-100整数)、matchedSkills、missingSkills、optimizedSummary、rewrittenHighlights、suggestions、source。source 固定 DEEPSEEK。建议必须真实，不得虚构候选人经历。";
-        String user = "根据 JD 分析并优化简历。\nJD：\n" + limit(jobDescription) + "\n简历：\n" + limit(resumeText);
+        String system = "你是技术栈匹配分析专家。只返回 JSON。字段为 score(0-100整数)、matchedSkills、missingSkills、optimizedSummary、rewrittenHighlights、suggestions、source，source 固定 DEEPSEEK。score、matchedSkills、missingSkills 只能依据编程语言、框架、数据库、中间件、云原生和开发工具等技术栈计算；抗压能力、沟通能力、责任心、团队协作、学历、工作年限和岗位职责一律不参与匹配或评分。建议必须聚焦技术栈并依据简历真实内容，不得虚构经历。";
+        String user = "只比较下面 JD 与简历中的技术栈，并给出技术补强建议。\nJD：\n"
+                + limit(jobDescription) + "\n简历：\n" + limit(resumeText);
         return ask("resume_optimize", system, user, ResumeOptimization.class,
                 value -> normalizeOptimization(value, resumeText, jobDescription),
                 () -> fallbackOptimization(resumeText, jobDescription));
@@ -93,8 +116,10 @@ public class AiCareerServiceImpl implements AiCareerService {
     @Override
     public InterviewQuestion nextQuestion(InterviewQuestionRequest request) {
         String system = "你是严格但友好的 Java 技术面试官。根据简历与 JD 出题，并结合历史回答进行追问。只返回 JSON：question、focusArea、reason、source；source 固定 DEEPSEEK。不要一次问多个问题。";
-        String user = "JD：\n" + limit(request.jobDescription()) + "\n简历：\n" + limit(request.resumeText())
-                + "\n历史问答：\n" + toJson(safeHistory(request.history()));
+        String user = "最近历史问答：\n" + limit(toJson(recentHistory(request.history())), 2_000)
+                + "\nJD：\n" + limit(request.jobDescription(), 2_000)
+                + "\n简历：\n" + limit(request.resumeText(), 3_500)
+                + ragContext(request.jobDescription());
         return ask("interview_question", system, user, InterviewQuestion.class, this::normalizeQuestion,
                 () -> fallbackQuestion(request));
     }
@@ -107,11 +132,22 @@ public class AiCareerServiceImpl implements AiCareerService {
      */
     @Override
     public InterviewEvaluation evaluateAnswer(InterviewEvaluationRequest request) {
-        String system = "你是技术面试评分官。按准确性、相关性、深度、表达和 STAR 结构评分。只返回 JSON：score、feedback、strengths、improvements、followUpHint、source；score 为 0-100 整数，source 固定 DEEPSEEK。";
-        String user = "JD：\n" + limit(request.jobDescription()) + "\n简历：\n" + limit(request.resumeText())
-                + "\n问题：" + request.question() + "\n回答：" + request.answer()
-                + "\n历史：" + toJson(safeHistory(request.history()));
-        return ask("interview_evaluation", system, user, InterviewEvaluation.class, this::normalizeEvaluation,
+        String system = """
+                你是严格的技术面试评分官。按准确性、相关性、技术深度、证据充分度和表达结构评分，必须拉开分数差异，禁止无依据给及格分。
+                评分档位：0-20=无效、拒答、明显无关或胡乱回答；21-40=只复述概念且基本没有有效信息；41-59=部分相关但缺少技术细节和个人行动；60-74=基本正确且能说明做法；75-89=准确深入，包含取舍、个人贡献或量化结果；90-100=全面严谨且有可验证的高质量证据。
+                回答包含“不知道/不会/随便”、重复字符或明显答非所问时不得超过 15 分；少于 20 个有效文字时不得超过 30 分；少于 40 个有效文字且缺少技术或项目证据时不得超过 40 分。
+                只返回 JSON：score、feedback、strengths、improvements、followUpHint、source；score 为 0-100 整数，source 固定 DEEPSEEK。反馈必须与分数一致，不得把套话当作优点。
+                """;
+        // 问题和回答必须放在最前面。模型网关会对超长 Prompt 做最后一道长度保护，
+        // 如果把长简历放在前面，真正需要评分的回答可能被截掉。
+        String user = "当前问题：\n" + limit(request.question(), 1_500)
+                + "\n当前回答：\n" + limit(request.answer(), 3_500)
+                + "\n最近历史：\n" + limit(toJson(recentHistory(request.history())), 1_200)
+                + "\n目标 JD：\n" + limit(request.jobDescription(), 800)
+                + "\n简历摘要：\n" + limit(request.resumeText(), 800)
+                + ragContext(request.question() + " " + request.jobDescription());
+        return ask("interview_evaluation", system, user, InterviewEvaluation.class,
+                value -> normalizeEvaluation(value, request),
                 () -> fallbackEvaluation(request));
     }
 
@@ -145,6 +181,19 @@ public class AiCareerServiceImpl implements AiCareerService {
         }
         log.warn("event=ai_fallback_used responseType={}", type.getSimpleName());
         return fallback.get();
+    }
+
+    private String ragContext(String query) {
+        if (ragService == null) return "";
+        List<RagSearchResult> hits = ragService.search(query, 3);
+        if (hits.isEmpty()) return "";
+        StringBuilder context = new StringBuilder("\n可引用的知识库片段（仅用于校验技术事实，不要编造经历）：\n");
+        for (RagSearchResult hit : hits) {
+            context.append("[score=").append(String.format(Locale.ROOT, "%.3f", hit.score()))
+                    .append(", source=").append(hit.source()).append("] ")
+                    .append(limit(hit.content(), 700)).append('\n');
+        }
+        return context.toString();
     }
 
     /**
@@ -289,16 +338,17 @@ public class AiCareerServiceImpl implements AiCareerService {
         Set<String> resumeSkills = new LinkedHashSet<>(detectKnownSkills(resumeText));
         List<String> deterministicMatched = jdSkills.stream().filter(resumeSkills::contains).toList();
         List<String> deterministicMissing = jdSkills.stream().filter(skill -> !resumeSkills.contains(skill)).toList();
-        List<String> matchedSkills = mergeSkillLists(safeList(value.matchedSkills()), deterministicMatched);
-        List<String> missingSkills = mergeSkillLists(deterministicMissing, safeList(value.missingSkills()));
-        int score = Math.max(clampScore(value.score()), deterministicSkillScore(jdSkills, deterministicMatched));
+        List<String> matchedSkills = deterministicMatched;
+        List<String> missingSkills = deterministicMissing;
+        int score = deterministicSkillScore(jdSkills, deterministicMatched);
+        List<String> suggestions = technicalSuggestions(value.suggestions(), deterministicMissing);
         return new ResumeOptimization(
                 score,
                 matchedSkills,
                 missingSkills,
                 textOrDefault(value.optimizedSummary(), "请突出与目标岗位相关的真实项目经历。"),
                 safeList(value.rewrittenHighlights()),
-                safeList(value.suggestions()),
+                suggestions,
                 "DEEPSEEK"
         );
     }
@@ -327,18 +377,85 @@ public class AiCareerServiceImpl implements AiCareerService {
      * @param value DeepSeek 返回的面试评价
      * @return 可安全展示和保存的评价
      */
-    private InterviewEvaluation normalizeEvaluation(InterviewEvaluation value) {
+    private InterviewEvaluation normalizeEvaluation(
+            InterviewEvaluation value,
+            InterviewEvaluationRequest request
+    ) {
         if (value == null) {
             throw new IllegalArgumentException("AI 面试评分结果为空");
         }
+        int modelScore = clampScore(value.score());
+        int calibratedScore = calibrateEvaluationScore(request.answer(), modelScore);
+        boolean lowInformation = isLowInformationAnswer(request.answer());
+        boolean scoreCapped = calibratedScore < modelScore;
+        List<String> improvements = safeList(value.improvements());
+        if (scoreCapped) {
+            improvements = prependImprovement(
+                    improvements,
+                    lowInformation
+                            ? "请正面回答问题，并提供真实的技术或项目信息"
+                            : "回答过于简略，请补充具体场景、个人行动、技术细节和结果"
+            );
+        }
         return new InterviewEvaluation(
-                clampScore(value.score()),
-                textOrDefault(value.feedback(), "回答基本切题，请继续补充项目细节。"),
-                safeList(value.strengths()),
-                safeList(value.improvements()),
+                calibratedScore,
+                lowInformation
+                        ? "回答缺少与问题相关的有效信息，暂时无法证明技术能力。"
+                        : textOrDefault(value.feedback(), "回答基本切题，请继续补充项目细节。"),
+                lowInformation ? List.of() : safeList(value.strengths()),
+                improvements,
                 textOrDefault(value.followUpHint(), "继续追问项目难点和技术取舍"),
                 "DEEPSEEK"
         );
+    }
+
+    /**
+     * 对模型评分增加确定性的质量上限，防止短句、拒答和无意义内容稳定落在及格线附近。
+     */
+    private int calibrateEvaluationScore(String answer, int modelScore) {
+        String normalized = answer == null ? "" : answer.trim();
+        long effectiveLength = normalized.codePoints().filter(Character::isLetterOrDigit).count();
+        if (isLowInformationAnswer(normalized)) {
+            return Math.min(modelScore, 10);
+        }
+        if (effectiveLength < 20) {
+            return Math.min(modelScore, 30);
+        }
+        boolean hasEvidence = normalized.matches(".*\\d+.*")
+                || containsAny(normalized, "背景", "目标", "负责", "行动", "结果", "取舍", "优化", "故障", "指标")
+                || !detectKnownSkills(normalized).isEmpty();
+        if (effectiveLength < 40) {
+            return Math.min(modelScore, hasEvidence ? 50 : 40);
+        }
+        if (effectiveLength < 80 && !hasEvidence) {
+            return Math.min(modelScore, 55);
+        }
+        return modelScore;
+    }
+
+    /** 判断回答是否属于明确拒答、敷衍回答或重复字符。 */
+    private boolean isLowInformationAnswer(String answer) {
+        String normalized = answer == null ? "" : answer.trim().toLowerCase(Locale.ROOT);
+        if (LOW_INFORMATION_ANSWER_TERMS.stream().anyMatch(normalized::contains)) {
+            return true;
+        }
+        List<Integer> effectiveCodePoints = normalized.codePoints()
+                .filter(Character::isLetterOrDigit)
+                .boxed()
+                .toList();
+        if (effectiveCodePoints.size() < 10) {
+            return false;
+        }
+        long distinctCount = effectiveCodePoints.stream().distinct().count();
+        return distinctCount <= Math.max(3, effectiveCodePoints.size() / 5);
+    }
+
+    /** 在保留模型建议的同时，把确定性校准原因放到第一项。 */
+    private List<String> prependImprovement(List<String> improvements, String first) {
+        LinkedHashSet<String> merged = new LinkedHashSet<>();
+        merged.add(first);
+        merged.addAll(improvements);
+        return merged.stream().limit(20).toList();
     }
 
     /**
@@ -413,7 +530,36 @@ public class AiCareerServiceImpl implements AiCareerService {
      * @return 技能匹配基础分
      */
     private int deterministicSkillScore(List<String> jdSkills, List<String> matchedSkills) {
-        return jdSkills.isEmpty() ? 65 : Math.min(96, 45 + matchedSkills.size() * 50 / jdSkills.size());
+        return jdSkills.isEmpty()
+                ? 0
+                : Math.round(matchedSkills.size() * 100F / jdSkills.size());
+    }
+
+    /**
+     * 过滤模型返回的软技能建议；技术栈缺失时补充一条可执行且不鼓励造假的建议。
+     */
+    private List<String> technicalSuggestions(
+            List<String> modelSuggestions,
+            List<String> missingSkills
+    ) {
+        List<String> suggestions = safeList(modelSuggestions).stream()
+                .filter(value -> {
+                    String normalized = value.toLowerCase(Locale.ROOT);
+                    return NON_TECHNICAL_MATCH_TERMS.stream()
+                            .noneMatch(normalized::contains);
+                })
+                .toList();
+        if (!suggestions.isEmpty()) {
+            return suggestions;
+        }
+        if (!missingSkills.isEmpty()) {
+            return List.of(
+                    "JD 需要但简历未体现的技术栈："
+                            + String.join("、", missingSkills)
+                            + "。仅补充真实掌握并能用项目证明的技术。"
+            );
+        }
+        return List.of("技术栈与目标岗位基本匹配，请优先展示相关项目中的实际应用和结果。");
     }
 
     /**
@@ -480,11 +626,16 @@ public class AiCareerServiceImpl implements AiCareerService {
         List<String> missing = jdSkills.stream().filter(skill -> !resumeSkills.contains(skill)).toList();
         int score = deterministicSkillScore(jdSkills, matched);
         List<String> suggestions = new ArrayList<>();
-        suggestions.add("项目经历按“背景-任务-行动-结果”组织，并补充可验证的量化指标。");
+        if (!matched.isEmpty()) {
+            suggestions.add("优先展示 " + String.join("、", matched)
+                    + " 在真实项目中的应用场景和结果。");
+        }
         if (!missing.isEmpty()) {
             suggestions.add("JD 关注但简历证据不足：" + String.join("、", missing) + "；只补充真实掌握的内容。");
         }
-        suggestions.add("将与目标岗位最相关的技能和项目放到前两屏，弱化无关经历。");
+        if (jdSkills.isEmpty()) {
+            suggestions.add("当前 JD 中未识别到可比较的技术栈，请补充明确的语言、框架、数据库或中间件要求。");
+        }
         List<String> highlights = meaningfulLines(resumeText).stream()
                 .filter(line -> containsAny(line, "负责", "开发", "设计", "优化"))
                 .limit(4)
@@ -591,7 +742,22 @@ public class AiCareerServiceImpl implements AiCareerService {
      */
     private List<String> detectKnownSkills(String text) {
         String lower = text == null ? "" : text.toLowerCase(Locale.ROOT);
-        return KNOWN_SKILLS.stream().filter(skill -> lower.contains(skill.toLowerCase(Locale.ROOT))).toList();
+        return KNOWN_SKILLS.stream().filter(skill -> containsSkill(lower, skill)).toList();
+    }
+
+    /**
+     * 使用字母数字边界匹配英文技术名，避免 JavaScript 误命中 Java、MongoDB 误命中 Go。
+     */
+    private boolean containsSkill(String normalizedText, String skill) {
+        String normalizedSkill = skill.toLowerCase(Locale.ROOT);
+        if (normalizedSkill.codePoints().anyMatch(codePoint -> Character.UnicodeScript.of(codePoint)
+                == Character.UnicodeScript.HAN)) {
+            return normalizedText.contains(normalizedSkill);
+        }
+        Pattern pattern = Pattern.compile(
+                "(?<![\\p{L}\\p{N}])" + Pattern.quote(normalizedSkill) + "(?![\\p{L}\\p{N}])"
+        );
+        return pattern.matcher(normalizedText).find();
     }
 
     /**
@@ -638,6 +804,13 @@ public class AiCareerServiceImpl implements AiCareerService {
                 .toList();
     }
 
+    /** 只保留最近三轮，优先把当前问题和回答留在模型输入预算内。 */
+    private List<InterviewTurnContext> recentHistory(List<InterviewTurnContext> history) {
+        List<InterviewTurnContext> safe = safeHistory(history);
+        int fromIndex = Math.max(0, safe.size() - 3);
+        return safe.subList(fromIndex, safe.size());
+    }
+
     /**
      * 将面试历史序列化为 Prompt 使用的 JSON。
      *
@@ -674,9 +847,13 @@ public class AiCareerServiceImpl implements AiCareerService {
      * @return 最多包含 12000 个字符的文本
      */
     private String limit(String text) {
+        return limit(text, 12_000);
+    }
+
+    private String limit(String text, int maxChars) {
         if (text == null) {
             return "";
         }
-        return text.length() <= 12000 ? text : text.substring(0, 12000);
+        return text.length() <= maxChars ? text : text.substring(0, maxChars);
     }
 }

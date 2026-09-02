@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 /** JSON Schema 无法表达的 A2 跨产物、原文位置和稳定 ID 负向门禁。 */
@@ -139,6 +140,24 @@ class EvidenceTraceabilityValidatorTest {
                         changed
                 ))
                 .withMessageContaining("evidenceId 不是服务端稳定标识");
+    }
+
+    @Test
+    void shouldMatchOnlyTechnicalStackAndIgnoreSoftRequirements() {
+        Fixture mixed = fixture(
+                "要求掌握 Java\n抗压能力强\n具备良好沟通能力\n责任心强",
+                "技能：Java"
+        );
+
+        assertThat(mixed.report().score()).isEqualTo(100);
+        assertThat(mixed.report().totalRequirements()).isEqualTo(1);
+        assertThat(mixed.report().findings())
+                .extracting(GapAnalysisModels.Finding::requirementText)
+                .containsExactly("要求掌握 Java");
+
+        Fixture softOnly = fixture("抗压能力强\n具备良好沟通能力", "技能：Java");
+        assertThat(softOnly.report().score()).isZero();
+        assertThat(softOnly.report().findings()).isEmpty();
     }
 
     private Fixture fixture(String jd, String resume) {

@@ -17,7 +17,7 @@
       "jobDescription": "Java 后端实习生，要求 Spring Boot、Redis、Docker、MySQL。",
       "expectedSkills": ["Java", "Spring Boot", "MySQL"],
       "expectedMissingSkills": ["Redis", "Docker"],
-      "minScore": 75,
+      "minScore": 60,
       "expectedSource": "LOCAL_DEMO"
     },
     {

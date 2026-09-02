@@ -1,6 +1,6 @@
 package com.resumeai.agent.tool;
 
-import com.resumeai.agent.service.AgentArtifactCodec;
+import com.resumeai.agent.artifact.AgentArtifactCodec;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;

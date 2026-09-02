@@ -12,10 +12,8 @@ export const ROUTE_NAMES = {
   RESUMES: 'resumes',
   RESUME_DETAIL: 'resume-detail',
   RESUME_OPTIMIZE: 'resume-optimize',
-  JOB_IMPORTS: 'job-imports',
   MOCK_INTERVIEWS: 'mock-interviews',
   INTERVIEW_RECORDS: 'interview-records',
-  PROJECT_ANALYSIS: 'project-analysis',
   NOT_FOUND: 'not-found',
 } as const
 
@@ -51,12 +49,6 @@ const routes = [
     meta: { requiresAuth: true, title: '简历详情' },
   },
   {
-    path: '/job-imports',
-    name: ROUTE_NAMES.JOB_IMPORTS,
-    component: () => import('../views/JobImportsView.vue'),
-    meta: { requiresAuth: true, title: '岗位导入' },
-  },
-  {
     path: '/interviews',
     name: ROUTE_NAMES.MOCK_INTERVIEWS,
     component: () => import('../views/MockInterviewView.vue'),
@@ -67,12 +59,6 @@ const routes = [
     name: ROUTE_NAMES.INTERVIEW_RECORDS,
     component: () => import('../views/InterviewRecordsView.vue'),
     meta: { requiresAuth: true, title: '面试记录' },
-  },
-  {
-    path: '/project-analysis',
-    name: ROUTE_NAMES.PROJECT_ANALYSIS,
-    component: () => import('../views/ProjectAnalysisView.vue'),
-    meta: { public: true, title: '项目解析' },
   },
   {
     path: '/:pathMatch(.*)*',

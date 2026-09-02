@@ -49,6 +49,21 @@ public final class AgentTermNormalizer {
             "spring", "boot", "springboot", "cloud", "springcloud"
     );
     private static final Map<String, List<String>> CONTROLLED_TERMS = controlledTerms();
+    /**
+     * 参与岗位匹配评分的技术栈词项。
+     *
+     * <p>职责、年限、学历、奖项、抗压和沟通等非技术栈要求不会进入该集合，
+     * 因而不会影响匹配分，也不会成为“待补强技能”。</p>
+     */
+    private static final Set<String> TECHNICAL_STACK_TERMS = Set.of(
+            "java", "javascript", "typescript", "vue", "react", "nodejs",
+            "python", "go", "csharp", "spring-boot", "spring-cloud", "mysql", "redis",
+            "rabbitmq", "kafka", "rocketmq", "message-queue", "docker",
+            "kubernetes", "nacos", "sentinel", "mybatis", "jvm", "linux",
+            "git", "maven", "http", "jwt", "elasticsearch", "mongodb",
+            "postgresql", "sql", "lua", "netty", "dubbo", "seata",
+            "microservice"
+    );
 
     private AgentTermNormalizer() {
     }
@@ -78,6 +93,15 @@ public final class AgentTermNormalizer {
             result.add("number:" + number.toLowerCase(Locale.ROOT));
         }
         return List.copyOf(result);
+    }
+
+    /**
+     * 只提取受控词典中的技术栈，不包含岗位职责、经验等级、学历和软技能。
+     */
+    public static List<String> extractTechnicalStackTerms(String source) {
+        return extractTerms(source).stream()
+                .filter(TECHNICAL_STACK_TERMS::contains)
+                .toList();
     }
 
     public static List<String> extractNumbers(String source) {
@@ -158,6 +182,14 @@ public final class AgentTermNormalizer {
     private static Map<String, List<String>> controlledTerms() {
         Map<String, List<String>> values = new LinkedHashMap<>();
         values.put("java", List.of("java"));
+        values.put("javascript", List.of("javascript", "js"));
+        values.put("typescript", List.of("typescript", "ts"));
+        values.put("vue", List.of("vue", "vue.js", "vue3"));
+        values.put("react", List.of("react", "react.js"));
+        values.put("nodejs", List.of("node.js", "nodejs"));
+        values.put("python", List.of("python"));
+        values.put("go", List.of("golang"));
+        values.put("csharp", List.of("c#", "csharp"));
         values.put("spring-boot", List.of("spring boot", "springboot"));
         values.put("spring-cloud", List.of("spring cloud", "springcloud"));
         values.put("mysql", List.of("mysql"));

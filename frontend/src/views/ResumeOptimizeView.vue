@@ -10,23 +10,18 @@ import {
   getHumanConfirmations,
 } from '../api/agent'
 import { getErrorCode, getErrorMessage } from '../api/errors'
-import { getImportedJob } from '../api/job'
 import { createResumeOptimizationJob, getAiJob, getResume, retryAiJob } from '../api/resume'
 import type {
   AgentRunDetail,
   AgentRunStatus,
   AgentStepDetail,
-  AgentStepStatus,
   AiJob,
   AiJobStatus,
   HumanConfirmation,
   HumanConfirmationDecision,
-  ImportedJob,
   ResumeDetail,
   ResumeOptimization,
 } from '../api/types'
-import AgentEvidenceTracePanel from '../components/AgentEvidenceTracePanel.vue'
-import AgentExecutionTracePanel from '../components/AgentExecutionTracePanel.vue'
 import HumanConfirmationPanel from '../components/HumanConfirmationPanel.vue'
 import { useAgentExecutionTrace } from '../composables/useAgentExecutionTrace'
 import { parseResumeProfile } from '../utils/resume'
@@ -47,30 +42,15 @@ import { ROUTE_NAMES } from '../router'
 const MAX_JOB_DESCRIPTION_LENGTH = 20_000
 const TERMINAL_AGENT_RUN_STATUSES = new Set<AgentRunStatus>(['SUCCEEDED', 'FAILED', 'CANCELLED'])
 const TERMINAL_AI_JOB_STATUSES = new Set<AiJobStatus>(['SUCCEEDED', 'FAILED', 'CANCELLED'])
-const AGENT_STEP_LABELS: Record<string, string> = {
-  VALIDATE_GOAL: '校验目标',
-  PLAN: '生成受约束计划',
-  ANALYZE_JD: '分析岗位 JD',
-  EXTRACT_EVIDENCE: '提取简历证据',
-  ANALYZE_GAP: '分析能力差距',
-  REWRITE_RESUME: '生成改写建议',
-  FACT_CHECK: '检查结果结构',
-  GENERATE_REPORT: '生成最终报告',
-}
-
 const route = useRoute()
 const router = useRouter()
 const resume = ref<ResumeDetail | null>(null)
 const optimization = ref<ResumeOptimization | null>(null)
-const importedJob = ref<ImportedJob | null>(null)
 const loading = ref(false)
 const optimizing = ref(false)
 const aiJob = ref<AiJob | null>(null)
 const agentRun = ref<AgentRunDetail | null>(null)
 const {
-  trace: executionTrace,
-  loading: executionTraceLoading,
-  error: executionTraceError,
   sync: syncExecutionTrace,
   reset: resetExecutionTrace,
   dispose: disposeExecutionTrace,
@@ -109,19 +89,6 @@ const resumeId = computed(() => Number(route.params.id))
 const validResumeId = computed(() => Number.isSafeInteger(resumeId.value) && resumeId.value > 0)
 const profile = computed(() => parseResumeProfile(resume.value?.parsedProfile))
 const canOptimize = computed(() => resume.value?.status === 'PARSED' && Boolean(profile.value))
-const sortedAgentSteps = computed(() =>
-  agentRun.value ? [...agentRun.value.steps].sort((left, right) => left.stepNo - right.stepNo) : [],
-)
-const failedAgentStep = computed(
-  () => sortedAgentSteps.value.find((step) => step.status === 'FAILED') ?? null,
-)
-const agentProgressPercentage = computed(() => {
-  if (!agentRun.value || agentRun.value.totalSteps <= 0) return 0
-  return Math.min(
-    100,
-    Math.round((agentRun.value.checkpointStepNo / agentRun.value.totalSteps) * 100),
-  )
-})
 const canCancelAgentRun = computed(
   () =>
     Boolean(agentRun.value) &&
@@ -151,37 +118,13 @@ const taskAlertType = computed(() => {
   return 'info'
 })
 const taskStatusTitle = computed(() => {
-  if (aiJob.value?.status === 'CANCELLED') return `任务 #${aiJob.value.id} 已取消`
-  if (agentRun.value?.status === 'CANCELLED') return `Agent Run #${agentRun.value.id} 已取消`
-  if (taskFailed.value) {
-    return (
-      failedAgentStep.value?.errorMessage ||
-      agentRun.value?.errorMessage ||
-      aiJob.value?.errorMessage ||
-      '优化任务执行失败'
-    )
+  if (aiJob.value?.status === 'CANCELLED' || agentRun.value?.status === 'CANCELLED') {
+    return '匹配分析已取消'
   }
-  if (waitingForHuman.value) {
-    return agentRun.value
-      ? `Agent Run #${agentRun.value.id} 正在等待人工确认`
-      : `任务 #${aiJob.value?.id} 正在等待人工确认`
-  }
-  if (agentRun.value) return `Agent Run #${agentRun.value.id} 正在执行固定工作流`
-  return aiJob.value ? `任务 #${aiJob.value.id} 正在后台处理` : ''
+  if (taskFailed.value) return '匹配分析失败，请稍后重新执行'
+  if (waitingForHuman.value) return '需要你确认部分简历信息后才能生成最终结果'
+  return aiJob.value ? '正在分析简历与岗位的匹配情况，请稍候' : ''
 })
-
-async function loadImportedJob() {
-  const jobId = Number(route.query.jobId)
-  if (!Number.isSafeInteger(jobId) || jobId <= 0) return
-  try {
-    const job = await getImportedJob(jobId)
-    if (unmounted) return
-    importedJob.value = job
-    jobDescription.value = job.jobDescription
-  } catch (error: unknown) {
-    if (!unmounted) ElMessage.warning(getErrorMessage(error, '导入的岗位 JD 加载失败'))
-  }
-}
 
 async function restoreAiJob() {
   const jobId = Number(route.query.aiJobId)
@@ -658,14 +601,6 @@ function resolveTraceSteps(run: AgentRunDetail): TraceSteps | null {
   }
 }
 
-function retryEvidenceTrace() {
-  if (agentRun.value) void syncEvidenceTrace(agentRun.value, true)
-}
-
-function retryExecutionTrace() {
-  if (agentRun.value) void syncExecutionTrace(agentRun.value.id, true)
-}
-
 function resetEvidenceTrace() {
   evidenceTraceController?.abort()
   evidenceTraceController = undefined
@@ -762,55 +697,6 @@ async function cancelCurrentAgentRun() {
   }
 }
 
-function agentRunStatusLabel(status: AgentRunStatus) {
-  const labels: Record<AgentRunStatus, string> = {
-    CREATED: '已创建',
-    RUNNING: '执行中',
-    WAITING_HUMAN: '等待确认',
-    SUCCEEDED: '已完成',
-    FAILED: '失败',
-    CANCELLED: '已取消',
-  }
-  return labels[status]
-}
-
-function agentRunStatusType(status: AgentRunStatus) {
-  if (status === 'SUCCEEDED') return 'success'
-  if (status === 'FAILED') return 'danger'
-  if (status === 'CANCELLED' || status === 'WAITING_HUMAN') return 'warning'
-  return 'primary'
-}
-
-function agentStepLabel(stepType: string) {
-  return AGENT_STEP_LABELS[stepType] ?? stepType
-}
-
-function agentStepStatusLabel(status: AgentStepStatus) {
-  const labels: Record<AgentStepStatus, string> = {
-    PENDING: '等待执行',
-    RUNNING: '执行中',
-    RETRY_WAIT: '等待重试',
-    WAITING_HUMAN: '等待确认',
-    SUCCEEDED: '已完成',
-    FAILED: '失败',
-    CANCELLED: '已取消',
-  }
-  return labels[status]
-}
-
-function agentStepStatusType(status: AgentStepStatus) {
-  if (status === 'SUCCEEDED') return 'success'
-  if (status === 'FAILED') return 'danger'
-  if (status === 'CANCELLED' || status === 'WAITING_HUMAN' || status === 'RETRY_WAIT')
-    return 'warning'
-  return status === 'RUNNING' ? 'primary' : 'info'
-}
-
-function agentStepTimestamp(status: AgentStepStatus, latencyMs: number | null) {
-  if (status === 'SUCCEEDED' && latencyMs != null) return `耗时 ${latencyMs} ms`
-  return agentStepStatusLabel(status)
-}
-
 function stopJobPolling() {
   if (pollTimer) {
     clearTimeout(pollTimer)
@@ -838,7 +724,6 @@ watch(
 
 onMounted(() => {
   void loadResume()
-  void loadImportedJob()
   void restoreAiJob()
 })
 onBeforeUnmount(() => {
@@ -857,8 +742,8 @@ onBeforeUnmount(() => {
       <div>
         <el-button :icon="ArrowLeft" text @click="goToDetail">返回解析详情</el-button>
         <span class="eyebrow">JOB MATCHING</span>
-        <h1>JD 定向优化</h1>
-        <p class="muted">根据目标岗位调整简历表达，不虚构不存在的经历。</p>
+        <h1>简历与 JD 匹配分析</h1>
+        <p class="muted">生成匹配评分、技能差距和优化建议；只依据简历证据，不虚构经历。</p>
       </div>
     </header>
 
@@ -899,18 +784,14 @@ onBeforeUnmount(() => {
             <div>
               <span class="muted">当前简历</span>
               <h2>{{ resume.originalFilename }}</h2>
-              <p class="muted">填写一个目标岗位 JD，即可生成对应的优化建议。</p>
-              <p v-if="importedJob" class="muted">
-                已导入：{{ importedJob.jobTitle
-                }}{{ importedJob.companyName ? ` · ${importedJob.companyName}` : '' }}
-              </p>
+              <p class="muted">填写目标岗位 JD，即可生成匹配评分、技能差距和优化建议。</p>
             </div>
             <el-button
               type="primary"
               :loading="optimizing"
               :disabled="waitingForHuman"
               @click="optimize"
-              >生成优化建议</el-button
+              >开始匹配分析</el-button
             >
           </div>
           <el-input
@@ -948,79 +829,11 @@ onBeforeUnmount(() => {
                   :loading="cancellingAgentRun"
                   @click="cancelCurrentAgentRun"
                 >
-                  取消运行
+                  取消分析
                 </el-button>
               </div>
             </template>
           </el-alert>
-
-          <section
-            v-if="agentRun"
-            class="agent-run-timeline"
-            aria-label="Agent 受约束工作流执行时间线"
-          >
-            <div class="agent-run-timeline__heading">
-              <div>
-                <span class="muted">Agent Run #{{ agentRun.id }}</span>
-                <h3>受约束 Agent 工作流</h3>
-                <p class="muted">
-                  已完成检查点 {{ agentRun.checkpointStepNo }} / {{ agentRun.totalSteps }}
-                </p>
-              </div>
-              <el-tag :type="agentRunStatusType(agentRun.status)">
-                {{ agentRunStatusLabel(agentRun.status) }}
-              </el-tag>
-            </div>
-            <el-progress
-              :percentage="agentProgressPercentage"
-              :status="agentRun.status === 'FAILED' ? 'exception' : undefined"
-            />
-            <el-timeline class="agent-step-list">
-              <el-timeline-item
-                v-for="step in sortedAgentSteps"
-                :key="step.id"
-                :type="agentStepStatusType(step.status)"
-                :timestamp="agentStepTimestamp(step.status, step.latencyMs)"
-                placement="top"
-              >
-                <article class="agent-step-card" :data-step-no="step.stepNo">
-                  <div class="agent-step-card__title">
-                    <b>第 {{ step.stepNo }} 步 · {{ agentStepLabel(step.stepType) }}</b>
-                    <el-tag :type="agentStepStatusType(step.status)" size="small">
-                      {{ agentStepStatusLabel(step.status) }}
-                    </el-tag>
-                  </div>
-                  <p v-if="step.inputSummary">
-                    <span>输入摘要</span>
-                    {{ step.inputSummary }}
-                  </p>
-                  <p v-if="step.outputSummary">
-                    <span>输出摘要</span>
-                    {{ step.outputSummary }}
-                  </p>
-                  <p v-if="step.attemptCount > 1" class="muted">
-                    已尝试 {{ step.attemptCount }} 次
-                  </p>
-                </article>
-              </el-timeline-item>
-            </el-timeline>
-            <el-alert
-              v-if="failedAgentStep"
-              :title="`第 ${failedAgentStep.stepNo} 步「${agentStepLabel(
-                failedAgentStep.stepType,
-              )}」执行失败`"
-              :description="
-                failedAgentStep.errorMessage ||
-                agentRun.errorMessage ||
-                failedAgentStep.errorCode ||
-                agentRun.errorCode ||
-                '请稍后重新执行'
-              "
-              type="error"
-              :closable="false"
-              show-icon
-            />
-          </section>
         </section>
 
         <HumanConfirmationPanel
@@ -1033,35 +846,34 @@ onBeforeUnmount(() => {
           @refresh="refreshHumanConfirmations"
         />
 
-        <AgentExecutionTracePanel
-          v-if="executionTrace || executionTraceLoading || executionTraceError"
-          :trace="executionTrace"
-          :loading="executionTraceLoading"
-          :error="executionTraceError"
-          @retry="retryExecutionTrace"
-        />
-
-        <AgentEvidenceTracePanel
-          v-if="evidenceTrace || evidenceTraceLoading || evidenceTraceError"
-          :trace="evidenceTrace"
-          :loading="evidenceTraceLoading"
-          :error="evidenceTraceError"
-          @retry="retryEvidenceTrace"
-        />
-
         <section v-if="optimization" class="content-card compact-card optimization-result-card">
+          <span class="eyebrow">ANALYSIS RESULT</span>
+          <h2>简历匹配分析结果</h2>
+          <el-alert
+            v-if="optimization.source === 'LOCAL_DEMO'"
+            title="模型服务当前不可用，已返回本地规则分析结果"
+            description="匹配分和技能差距仍可使用；建议稍后在模型恢复后重新分析，以获得更细致的表达优化。"
+            type="warning"
+            :closable="false"
+            show-icon
+            class="detail-alert"
+          />
           <div class="optimization-grid">
             <div class="score-ring">
               <strong>{{ optimization.score }}</strong>
               <span>岗位匹配分</span>
             </div>
             <div>
-              <div class="source-line">
-                <el-tag size="small">{{ optimization.source }}</el-tag
-                ><span>结果来源</span>
-              </div>
-              <h2>优化后的职业摘要</h2>
+              <h3>优化后的职业摘要</h3>
               <p>{{ optimization.optimizedSummary }}</p>
+              <div v-if="optimization.rewrittenHighlights.length" class="result-highlights">
+                <h3>建议采用的亮点表达</h3>
+                <ul>
+                  <li v-for="item in optimization.rewrittenHighlights" :key="item">
+                    {{ item }}
+                  </li>
+                </ul>
+              </div>
               <div class="match-row">
                 <div>
                   <b>已匹配</b>

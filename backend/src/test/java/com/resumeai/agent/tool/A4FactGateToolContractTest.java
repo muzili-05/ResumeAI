@@ -2,7 +2,7 @@ package com.resumeai.agent.tool;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.resumeai.agent.service.AgentArtifactCodec;
+import com.resumeai.agent.artifact.AgentArtifactCodec;
 import com.resumeai.agent.tool.impl.EvidenceFactCheckerTool;
 import com.resumeai.agent.tool.impl.FactGatedReportAssemblerTool;
 import com.resumeai.agent.tool.model.EvidenceFactCheckModels;

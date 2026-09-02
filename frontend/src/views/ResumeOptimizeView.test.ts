@@ -28,13 +28,11 @@ const agentApi = vi.hoisted(() => ({
   answerHumanConfirmation: vi.fn(),
   cancelAgentRun: vi.fn(),
 }))
-const jobApi = vi.hoisted(() => ({ getImportedJob: vi.fn() }))
 const routeState = vi.hoisted(() => ({ params: { id: '7' }, query: {} }))
 const routerApi = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
 
 vi.mock('../api/resume', () => resumeApi)
 vi.mock('../api/agent', () => agentApi)
-vi.mock('../api/job', () => jobApi)
 vi.mock('vue-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('vue-router')>()
   return {
@@ -111,7 +109,7 @@ const optimization: ResumeOptimization = {
   matchedSkills: ['Java'],
   missingSkills: ['Redis'],
   optimizedSummary: '突出 Java 后端项目经验。',
-  rewrittenHighlights: [],
+  rewrittenHighlights: ['负责核心模块开发并解决关键技术问题'],
   suggestions: ['补充缓存场景说明'],
   source: 'mock',
 }
@@ -254,7 +252,7 @@ async function mountView() {
 }
 
 async function startOptimization(wrapper: Awaited<ReturnType<typeof mountView>>) {
-  const button = wrapper.findAll('button').find((item) => item.text().includes('生成优化建议'))
+  const button = wrapper.findAll('button').find((item) => item.text().includes('开始匹配分析'))
   await button?.trigger('click')
   await flushPromises()
 }
@@ -271,7 +269,6 @@ describe('ResumeOptimizeView', () => {
     agentApi.getHumanConfirmations.mockReset()
     agentApi.answerHumanConfirmation.mockReset()
     agentApi.cancelAgentRun.mockReset()
-    jobApi.getImportedJob.mockReset()
     routerApi.push.mockReset()
     routerApi.replace.mockReset()
     routerApi.replace.mockResolvedValue(undefined)
@@ -291,7 +288,7 @@ describe('ResumeOptimizeView', () => {
 
   afterEach(() => vi.useRealTimers())
 
-  it('按 stepNo 展示受约束工作流、执行轨迹和优化结果', async () => {
+  it('只展示最终匹配结果，不展示后台工作流、证据和工具调用', async () => {
     resumeApi.createResumeOptimizationJob.mockResolvedValue(
       buildJob({
         status: 'SUCCEEDED',
@@ -326,23 +323,19 @@ describe('ResumeOptimizeView', () => {
       201,
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     )
-    expect(
-      wrapper.findAll('[data-step-no]').map((item) => item.attributes('data-step-no')),
-    ).toEqual(['1', '2', '3', '4', '5', '6', '7', '8'])
-    expect(wrapper.text()).toContain('受约束 Agent 工作流')
-    expect(wrapper.text()).toContain('第 1 步 · 校验目标')
-    expect(wrapper.text()).toContain('第 2 步 · 生成受约束计划')
-    expect(wrapper.text()).toContain('第 7 步 · 检查结果结构')
-    expect(wrapper.text()).toContain('第 8 步 · 生成最终报告')
-    expect(wrapper.text()).not.toContain('检查事实一致性')
-    expect(wrapper.text()).toContain('JD 要求与证据追溯')
-    expect(wrapper.text()).toContain('受约束计划与工具调用')
-    expect(wrapper.text()).toContain('resume-draft-generator@1.0.0')
-    expect(wrapper.text()).toContain(REDIS_EVIDENCE_ID)
-    expect(wrapper.text()).toContain('UNKNOWN · 无法判断')
-    expect(wrapper.text()).toContain('NEED_CONFIRMATION')
+    expect(wrapper.findAll('[data-step-no]')).toHaveLength(0)
+    expect(wrapper.text()).not.toContain('受约束 Agent 工作流')
+    expect(wrapper.text()).not.toContain('JD 要求与证据追溯')
+    expect(wrapper.text()).not.toContain('受约束计划与工具调用')
+    expect(wrapper.text()).not.toContain('resume-draft-generator@1.0.0')
+    expect(wrapper.text()).not.toContain(REDIS_EVIDENCE_ID)
+    expect(wrapper.text()).not.toContain('NEED_CONFIRMATION')
+    expect(wrapper.text()).toContain('简历匹配分析结果')
     expect(wrapper.text()).toContain('岗位匹配分')
     expect(wrapper.text()).toContain('未确认 / 待补强')
+    expect(wrapper.text()).toContain('建议采用的亮点表达')
+    expect(wrapper.text()).toContain('负责核心模块开发并解决关键技术问题')
+    expect(wrapper.text()).toContain('可执行建议')
     wrapper.unmount()
   })
 
@@ -363,7 +356,7 @@ describe('ResumeOptimizeView', () => {
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     )
     expect(agentApi.getHumanConfirmations).toHaveBeenCalled()
-    expect(wrapper.text()).toContain('正在等待人工确认')
+    expect(wrapper.text()).toContain('需要你确认部分简历信息后才能生成最终结果')
     expect(wrapper.text()).toContain('请确认缺少简历证据的表述')
     wrapper.unmount()
   })
@@ -394,7 +387,7 @@ describe('ResumeOptimizeView', () => {
 
     expect(resumeApi.getAiJob).toHaveBeenCalledTimes(1)
     expect(agentApi.getAgentRun).toHaveBeenCalledTimes(2)
-    expect(wrapper.text()).toContain('已完成检查点 7 / 7')
+    expect(wrapper.text()).not.toContain('已完成检查点')
     expect(wrapper.text()).toContain('岗位匹配分')
     wrapper.unmount()
   })
@@ -427,7 +420,7 @@ describe('ResumeOptimizeView', () => {
     expect(
       wrapper
         .findAll('button')
-        .find((item) => item.text().includes('生成优化建议'))
+        .find((item) => item.text().includes('开始匹配分析'))
         ?.attributes(),
     ).toHaveProperty('disabled')
     wrapper.unmount()
@@ -563,7 +556,7 @@ describe('ResumeOptimizeView', () => {
     await startOptimization(wrapper)
 
     expect(agentApi.getAgentExecutionTrace).not.toHaveBeenCalled()
-    expect(wrapper.text()).toContain('JD 要求与证据追溯')
+    expect(wrapper.text()).not.toContain('JD 要求与证据追溯')
     expect(wrapper.text()).not.toContain('受约束计划与工具调用')
     wrapper.unmount()
   })
@@ -582,12 +575,12 @@ describe('ResumeOptimizeView', () => {
 
     expect(resumeApi.getAiJob).toHaveBeenCalledTimes(1)
     expect(agentApi.getAgentRun).toHaveBeenCalledTimes(2)
-    expect(wrapper.text()).toContain('任务 #99 已取消')
-    expect(wrapper.text()).not.toContain('取消运行')
+    expect(wrapper.text()).toContain('匹配分析已取消')
+    expect(wrapper.text()).not.toContain('取消分析')
     wrapper.unmount()
   })
 
-  it('展示失败步骤编号、类型和安全错误信息', async () => {
+  it('失败时只展示用户可理解的提示，不暴露后台步骤和错误细节', async () => {
     resumeApi.createResumeOptimizationJob.mockResolvedValue(
       buildJob({
         status: 'FAILED',
@@ -608,11 +601,10 @@ describe('ResumeOptimizeView', () => {
 
     await startOptimization(wrapper)
 
-    expect(wrapper.text()).toContain('第 4 步「分析能力差距」执行失败')
-    expect(wrapper.text()).toContain('差距分析工具返回非法结果')
-    expect(
-      wrapper.findAll('[data-step-no]').map((item) => item.attributes('data-step-no')),
-    ).toEqual(['1', '2', '3', '4', '5', '6', '7'])
+    expect(wrapper.text()).toContain('匹配分析失败，请稍后重新执行')
+    expect(wrapper.text()).not.toContain('第 4 步')
+    expect(wrapper.text()).not.toContain('差距分析工具返回非法结果')
+    expect(wrapper.findAll('[data-step-no]')).toHaveLength(0)
     expect(wrapper.text()).toContain('重新执行')
     wrapper.unmount()
   })
@@ -633,7 +625,7 @@ describe('ResumeOptimizeView', () => {
     const wrapper = await mountView()
     await startOptimization(wrapper)
 
-    const cancelButton = wrapper.findAll('button').find((item) => item.text().includes('取消运行'))
+    const cancelButton = wrapper.findAll('button').find((item) => item.text().includes('取消分析'))
     await cancelButton?.trigger('click')
     await flushPromises()
     await vi.advanceTimersByTimeAsync(5_000)
@@ -642,8 +634,8 @@ describe('ResumeOptimizeView', () => {
       201,
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     )
-    expect(wrapper.text()).toContain('Agent Run #201 已取消')
-    expect(wrapper.text()).not.toContain('取消运行')
+    expect(wrapper.text()).toContain('匹配分析已取消')
+    expect(wrapper.text()).not.toContain('取消分析')
     expect(resumeApi.getAiJob).not.toHaveBeenCalled()
     wrapper.unmount()
   })
@@ -696,7 +688,7 @@ describe('ResumeOptimizeView', () => {
     await flushPromises()
 
     expect(agentApi.getAgentArtifact).toHaveBeenCalledTimes(3)
-    expect(wrapper.text()).toContain('JD 要求与证据追溯')
+    expect(wrapper.text()).not.toContain('JD 要求与证据追溯')
     wrapper.unmount()
   })
 
@@ -722,13 +714,13 @@ describe('ResumeOptimizeView', () => {
     await startOptimization(wrapper)
 
     expect(wrapper.text()).toContain('岗位匹配分')
-    expect(wrapper.text()).toContain('依据产物校验失败，已停止展示不可信内容')
+    expect(wrapper.text()).not.toContain('依据产物校验失败')
     expect(wrapper.text()).not.toContain(`ev_${'f'.repeat(64)}`)
     expect(wrapper.text()).not.toContain('使用 Redis 缓存热点岗位数据')
     wrapper.unmount()
   })
 
-  it('追溯失败后只在用户点击时重试，并在通过校验后展示', async () => {
+  it('追溯失败时不向结果页展示错误或重试入口', async () => {
     const valid = buildValidA2Artifacts()
     const invalid = buildValidA2Artifacts()
     invalid.gapReport.content.outputSchema = 'career-agent.untrusted-gap-report'
@@ -752,17 +744,9 @@ describe('ResumeOptimizeView', () => {
     await startOptimization(wrapper)
 
     expect(agentApi.getAgentArtifact).toHaveBeenCalledTimes(3)
-    expect(wrapper.text()).toContain('依据追溯暂不可用')
-
-    const retryButton = wrapper
-      .findAll('button')
-      .find((item) => item.text().includes('重新加载依据'))
-    await retryButton?.trigger('click')
-    await flushPromises()
-
-    expect(agentApi.getAgentArtifact).toHaveBeenCalledTimes(6)
-    expect(wrapper.text()).toContain(REDIS_EVIDENCE_ID)
     expect(wrapper.text()).not.toContain('依据追溯暂不可用')
+    expect(wrapper.text()).not.toContain('重新加载依据')
+    expect(wrapper.text()).not.toContain(REDIS_EVIDENCE_ID)
     wrapper.unmount()
   })
 
@@ -822,7 +806,7 @@ describe('ResumeOptimizeView', () => {
     wrapper.unmount()
   })
 
-  it('执行轨迹契约不可信时失败关闭，但保留已校验的证据和优化结果', async () => {
+  it('执行轨迹契约不可信时仍只展示最终优化结果', async () => {
     const invalid = buildValidAgentExecutionTrace()
     invalid.plan.nodes[0].toolName = 'runtime-exec'
     agentApi.getAgentExecutionTrace.mockResolvedValue(invalid)
@@ -841,10 +825,10 @@ describe('ResumeOptimizeView', () => {
 
     await startOptimization(wrapper)
 
-    expect(wrapper.text()).toContain('执行轨迹校验失败')
+    expect(wrapper.text()).not.toContain('执行轨迹校验失败')
     expect(wrapper.text()).not.toContain('runtime-exec')
-    expect(wrapper.text()).toContain('JD 要求与证据追溯')
-    expect(wrapper.text()).toContain(REDIS_EVIDENCE_ID)
+    expect(wrapper.text()).not.toContain('JD 要求与证据追溯')
+    expect(wrapper.text()).not.toContain(REDIS_EVIDENCE_ID)
     expect(wrapper.text()).toContain('岗位匹配分')
     wrapper.unmount()
   })

@@ -1,8 +1,8 @@
 package com.resumeai.aijob.service;
 
 import com.resumeai.agent.config.AgentRuntimeProperties;
-import com.resumeai.agent.service.AgentCheckpointService;
-import com.resumeai.agent.service.AgentWorkflowProcessor;
+import com.resumeai.agent.service.runtime.checkpoint.AgentCheckpointService;
+import com.resumeai.agent.service.workflow.AgentWorkflowProcessor;
 import com.resumeai.aijob.entity.AiJobEntity;
 import com.resumeai.aijob.mapper.AiJobMapper;
 import com.resumeai.common.api.ErrorCode;

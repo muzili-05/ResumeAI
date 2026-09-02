@@ -30,11 +30,11 @@ public final class GapAnalysisModels {
             @NotBlank @Pattern(regexp = "jdv_[0-9a-f]{64}") String jdContentVersion,
             @NotBlank @Pattern(regexp = "rv_[0-9a-f]{64}") String resumeContentVersion,
             @NotNull @Min(0) @Max(100) Integer score,
-            @NotNull @Min(1) Integer totalRequirements,
+            @NotNull @Min(0) Integer totalRequirements,
             @NotNull @Min(0) Integer matchedCount,
             @NotNull @Min(0) Integer partialCount,
             @NotNull @Min(0) Integer unknownCount,
-            @NotNull @Size(min = 1, max = 100) List<@NotNull @Valid Finding> findings
+            @NotNull @Size(max = 100) List<@NotNull @Valid Finding> findings
     ) {
         public GapReport {
             findings = findings == null ? null : List.copyOf(findings);

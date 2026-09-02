@@ -66,8 +66,15 @@ spring:
   # 启动时幂等创建缺失的表和索引
   sql:
     init:
-      mode: always
+      mode: ${SCHEMA_INIT_MODE:never}
       schema-locations: classpath:db/monolith-schema.sql
+
+  flyway:
+    enabled: ${FLYWAY_ENABLED:true}
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    baseline-version: 1
+    validate-on-migrate: true
 
 mybatis-plus:
   configuration:
@@ -82,10 +89,19 @@ security:
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
     issuer: ${JWT_ISSUER:resumeai-auth}
     audience: ${JWT_AUDIENCE:resumeai-services}
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    window-seconds: ${RATE_LIMIT_WINDOW_SECONDS:60}
+    auth-max-requests: ${RATE_LIMIT_AUTH_MAX_REQUESTS:10}
+    ai-max-requests: ${RATE_LIMIT_AI_MAX_REQUESTS:30}
+    fail-open: ${RATE_LIMIT_FAIL_OPEN:false}
 
 # 未配置 Key 时自动使用本地演示结果
 deepseek:
+  base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
   api-key: ${DEEPSEEK_API_KEY:}
+  model: ${DEEPSEEK_MODEL:deepseek-v4-flash}
+  timeout-seconds: ${DEEPSEEK_TIMEOUT_SECONDS:45}
 
 ai:
   jobs:
@@ -169,4 +185,54 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info,metrics,prometheus
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+resilience4j:
+  retry:
+    instances:
+      deepseek:
+        max-attempts: ${DEEPSEEK_RETRY_MAX_ATTEMPTS:2}
+        wait-duration: ${DEEPSEEK_RETRY_WAIT:500ms}
+        retry-exceptions:
+          - com.resumeai.modelgateway.deepseek.DeepSeekRetryableException
+  circuitbreaker:
+    instances:
+      deepseek:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+  bulkhead:
+    instances:
+      deepseek:
+        max-concurrent-calls: ${DEEPSEEK_MAX_CONCURRENT_CALLS:4}
+        max-wait-duration: 0
+
+rag:
+  enabled: ${RAG_ENABLED:false}
+  qdrant-url: ${RAG_QDRANT_URL:http://localhost:6333}
+  collection: ${RAG_QDRANT_COLLECTION:resumeai_knowledge}
+  embedding-base-url: ${RAG_EMBEDDING_BASE_URL:http://localhost:11434}
+  embedding-api-key: ${RAG_EMBEDDING_API_KEY:}
+  embedding-provider: ${RAG_EMBEDDING_PROVIDER:ollama}
+  embedding-model: ${RAG_EMBEDDING_MODEL:bge-m3}
+  embedding-dimension: ${RAG_EMBEDDING_DIMENSION:1024}
+  top-k: ${RAG_TOP_K:5}
+  ingest-on-startup: ${RAG_INGEST_ON_STARTUP:false}
+
+# DLQ 运维接口默认关闭；开启时必须同时提供高熵令牌，并通过 X-DLQ-Admin-Token 传递。
+ops:
+  dlq:
+    enabled: ${OPS_DLQ_ENABLED:false}
+    admin-token: ${OPS_DLQ_ADMIN_TOKEN:}
+    max-batch: ${OPS_DLQ_MAX_BATCH:20}
+    peek-limit: ${OPS_DLQ_PEEK_LIMIT:20}
+    publisher-confirm-timeout-ms: ${OPS_DLQ_CONFIRM_TIMEOUT_MS:3000}

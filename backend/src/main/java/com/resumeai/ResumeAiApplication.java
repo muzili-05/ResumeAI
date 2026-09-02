@@ -25,6 +25,7 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
         "com.resumeai.outbox.mapper",
         "com.resumeai.resume.mapper",
         "com.resumeai.interview.mapper"
+        ,"com.resumeai.ops.dlq.mapper"
 })
 @Slf4j
 public class ResumeAiApplication {

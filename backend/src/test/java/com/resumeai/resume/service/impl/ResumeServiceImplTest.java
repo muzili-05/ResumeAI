@@ -191,6 +191,27 @@ class ResumeServiceImplTest {
     }
 
     @Test
+    void shouldEvictDeletedResumeCacheOnlyAfterTransactionCommit() {
+        ResumeEntity entity = resume(42L, "backend.pdf", "alice");
+        when(mapper.selectOne(any(Wrapper.class), eq(false))).thenReturn(entity);
+        when(mapper.deleteById(42L)).thenReturn(1);
+
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            service.delete(42L, "alice");
+            org.mockito.Mockito.verify(cacheService, org.mockito.Mockito.never())
+                    .evictDetail(any(), any());
+
+            TransactionSynchronizationManager.getSynchronizations()
+                    .forEach(TransactionSynchronization::afterCommit);
+
+            verify(cacheService).evictDetail("alice", 42L);
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
     void shouldRejectEmptyFile() {
         MultipartFile file = new MockMultipartFile(
                 "file",

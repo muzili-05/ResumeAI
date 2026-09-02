@@ -38,12 +38,12 @@ onBeforeUnmount(() => {
       <div class="brand">ResumeAI</div>
       <nav>
         <RouterLink :to="{ name: ROUTE_NAMES.HOME }">首页</RouterLink>
-        <RouterLink v-if="loggedIn" :to="{ name: ROUTE_NAMES.RESUMES }">简历解析</RouterLink>
-        <RouterLink v-if="loggedIn" :to="{ name: ROUTE_NAMES.JOB_IMPORTS }">岗位导入</RouterLink>
+        <RouterLink v-if="loggedIn" :to="{ name: ROUTE_NAMES.RESUMES }">
+          简历与 JD 分析
+        </RouterLink>
         <RouterLink v-if="loggedIn" :to="{ name: ROUTE_NAMES.MOCK_INTERVIEWS }">
           模拟面试
         </RouterLink>
-        <RouterLink :to="{ name: ROUTE_NAMES.PROJECT_ANALYSIS }">项目解析</RouterLink>
         <RouterLink v-if="!loggedIn" :to="{ name: ROUTE_NAMES.LOGIN }">登录</RouterLink>
         <el-button v-else link class="logout-button" @click="logout">退出登录</el-button>
       </nav>

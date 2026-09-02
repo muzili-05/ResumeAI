@@ -25,6 +25,7 @@ public class InterviewTurnEntity {
     private String feedback;
     private String strengths;
     private String improvements;
+    private String evaluationSource;
     private LocalDateTime createTime;
 
 }

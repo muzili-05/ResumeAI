@@ -13,6 +13,7 @@ import com.resumeai.interview.mapper.InterviewSessionMapper;
 import com.resumeai.interview.mapper.InterviewTurnMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -115,7 +116,33 @@ class MockInterviewServiceImplTest {
         order.verify(analysisClient).evaluate(any());
         order.verify(analysisClient).question(any());
         order.verify(transactionManager).getTransaction(any(TransactionDefinition.class));
+        ArgumentCaptor<InterviewTurnEntity> turnCaptor = ArgumentCaptor.forClass(InterviewTurnEntity.class);
+        verify(turnMapper).insert(turnCaptor.capture());
+        assertThat(turnCaptor.getValue().getEvaluationSource()).isEqualTo("DEEPSEEK");
         verify(transactionManager).rollback(transactionStatus);
+    }
+
+    @Test
+    void shouldBuildFinalReportFromPersistedTurnEvaluationsWithoutAnotherModelCall() {
+        InterviewSessionEntity session = activeSession();
+        InterviewTurnEntity first = completedTurn(1, 82, "[\"技术说明清晰\"]", "[\"补充量化结果\"]");
+        InterviewTurnEntity second = completedTurn(
+                2,
+                68,
+                "[\"技术说明清晰\",\"能够说明方案取舍\"]",
+                "[\"补充压测数据\"]"
+        );
+        when(sessionMapper.selectOne(any())).thenReturn(session);
+        when(turnMapper.selectList(any())).thenReturn(List.of(first, second));
+
+        InterviewSessionResponse response = service.finish(session.getId(), "alice");
+
+        assertThat(response.status()).isEqualTo("COMPLETED");
+        assertThat(response.overallScore()).isEqualByComparingTo("75.0");
+        assertThat(response.summary())
+                .contains("共完成 2 轮", "技术说明清晰", "能够说明方案取舍", "补充量化结果", "补充压测数据");
+        verifyNoInteractions(analysisClient);
+        verify(sessionMapper).updateById(session);
     }
 
     private InterviewSessionEntity activeSession() {
@@ -128,5 +155,26 @@ class MockInterviewServiceImplTest {
         session.setCurrentQuestion("请介绍项目");
         session.setStartedAt(LocalDateTime.now());
         return session;
+    }
+
+    private InterviewTurnEntity completedTurn(
+            int turnNo,
+            int score,
+            String strengths,
+            String improvements
+    ) {
+        InterviewTurnEntity turn = new InterviewTurnEntity();
+        turn.setId((long) turnNo);
+        turn.setSessionId(1L);
+        turn.setTurnNo(turnNo);
+        turn.setQuestion("问题 " + turnNo);
+        turn.setAnswer("回答 " + turnNo);
+        turn.setScore(score);
+        turn.setFeedback("反馈 " + turnNo);
+        turn.setStrengths(strengths);
+        turn.setImprovements(improvements);
+        turn.setEvaluationSource("DEEPSEEK");
+        turn.setCreateTime(LocalDateTime.now());
+        return turn;
     }
 }

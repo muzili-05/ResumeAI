@@ -57,9 +57,9 @@ public class ResumeParsingProcessor {
         }
 
         entity.setUpdateTime(LocalDateTime.now());
-        int updated = mapper.updateById(entity);
+        int updated = mapper.updateParsingResultIfProcessing(entity);
         if (updated == 0) {
-            log.warn("Parsing result was not saved because resume no longer exists: resumeId={}", entity.getId());
+            log.warn("Parsing result was discarded because resume state changed: resumeId={}", entity.getId());
             return;
         }
         cacheService.evictDetail(entity.getOwnerUsername(), entity.getId());

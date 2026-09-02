@@ -36,7 +36,9 @@ class ModelEvaluationRunnerTest {
         assertThat(report.datasetVersion()).isEqualTo("career-agent-a6-fixed-eval-v1");
         assertThat(report.modelProvider()).isEqualTo("local-demo");
         assertThat(report.totalCases()).isEqualTo(4);
-        assertThat(report.passedCases()).isEqualTo(4);
+        assertThat(report.passedCases())
+                .as("评测详情: %s", report.results())
+                .isEqualTo(4);
         assertThat(report.passed()).isTrue();
         assertThat(report.results())
                 .allSatisfy(result -> assertThat(result.failures()).isEmpty());

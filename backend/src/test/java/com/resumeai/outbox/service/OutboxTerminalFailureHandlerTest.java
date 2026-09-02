@@ -10,6 +10,8 @@ import com.resumeai.outbox.entity.OutboxEventEntity;
 import com.resumeai.outbox.model.OutboxEventType;
 import com.resumeai.resume.cache.ResumeCacheService;
 import com.resumeai.resume.mapper.ResumeMapper;
+import com.resumeai.resume.entity.ResumeEntity;
+import com.resumeai.resume.model.ResumeStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
@@ -104,6 +106,26 @@ class OutboxTerminalFailureHandlerTest {
 
         verify(runMapper, never()).findByIdForUpdate(any());
         verify(aiJobMapper, never()).failPendingDispatch(any(), any());
+    }
+
+    @Test
+    void shouldConditionallyFailResumeWithoutOverwritingCompletedParsing() {
+        ResumeEntity resume = new ResumeEntity();
+        resume.setId(42L);
+        resume.setOwnerUsername("alice");
+        resume.setStatus(ResumeStatus.PROCESSING.name());
+        when(resumeMapper.selectById(42L)).thenReturn(resume);
+        when(resumeMapper.markProcessingFailed(eq(42L), any(), any())).thenReturn(0);
+
+        OutboxEventEntity event = new OutboxEventEntity();
+        event.setEventId("resume-event");
+        event.setAggregateId(42L);
+        event.setEventType(OutboxEventType.RESUME_PARSE_REQUESTED.name());
+
+        handler.handle(event);
+
+        verify(resumeMapper).markProcessingFailed(eq(42L), any(), any());
+        verify(cacheService, never()).evictDetail(any(), any());
     }
 
     private AgentRunEntity run(int version) {

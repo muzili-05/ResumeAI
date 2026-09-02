@@ -2,7 +2,7 @@ package com.resumeai.modeleval;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import com.resumeai.analysis.client.DeepSeekClient;
+import com.resumeai.modelgateway.deepseek.DeepSeekClient;
 import com.resumeai.analysis.service.impl.AiCareerServiceImpl;
 import com.resumeai.modelgateway.DefaultModelGateway;
 import com.resumeai.modelgateway.ModelGatewayProperties;

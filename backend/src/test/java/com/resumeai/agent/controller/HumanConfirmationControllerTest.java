@@ -6,7 +6,7 @@ import com.resumeai.agent.dto.HumanConfirmationListResponse;
 import com.resumeai.agent.dto.HumanConfirmationResponse;
 import com.resumeai.agent.model.AgentRunStatus;
 import com.resumeai.agent.model.HumanConfirmationStatus;
-import com.resumeai.agent.service.HumanConfirmationService;
+import com.resumeai.agent.service.confirmation.HumanConfirmationService;
 import com.resumeai.agent.tool.model.EvidenceFactCheckModels;
 import com.resumeai.common.api.ErrorCode;
 import com.resumeai.common.exception.BusinessException;

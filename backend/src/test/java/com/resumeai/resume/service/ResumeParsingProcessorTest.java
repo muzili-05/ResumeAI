@@ -40,7 +40,7 @@ class ResumeParsingProcessorTest {
         ResumeCacheService cacheService = mock(ResumeCacheService.class);
         ResumeEntity entity = processingResume(createTextPdf());
         when(mapper.selectById(42L)).thenReturn(entity);
-        when(mapper.updateById(entity)).thenReturn(1);
+        when(mapper.updateParsingResultIfProcessing(entity)).thenReturn(1);
         when(analysisClient.parse(any())).thenReturn(ApiResponse.ok(
                 new AnalysisModels.ResumeProfile(
                         "Java 后端开发",
@@ -58,7 +58,7 @@ class ResumeParsingProcessorTest {
         assertThat(entity.getOriginalText()).contains("Java Spring Boot");
         assertThat(entity.getParsedProfile()).contains("Java 后端开发");
         InOrder order = inOrder(mapper, cacheService);
-        order.verify(mapper).updateById(entity);
+        order.verify(mapper).updateParsingResultIfProcessing(entity);
         order.verify(cacheService).evictDetail("alice", 42L);
     }
 
@@ -83,7 +83,7 @@ class ResumeParsingProcessorTest {
         ResumeCacheService cacheService = mock(ResumeCacheService.class);
         ResumeEntity entity = processingResume(createTextPdf());
         when(mapper.selectById(42L)).thenReturn(entity);
-        when(mapper.updateById(entity)).thenReturn(1);
+        when(mapper.updateParsingResultIfProcessing(entity)).thenReturn(1);
         when(analysisClient.parse(any()))
                 .thenThrow(new IllegalStateException("No fallback available."));
 

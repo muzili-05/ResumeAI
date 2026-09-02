@@ -12,8 +12,6 @@ import {
   type ResumeDetail,
 } from '../api'
 
-const DEFAULT_JOB_DESCRIPTION =
-  'Java 后端工程师，要求熟悉 Spring Boot、Spring Cloud、MySQL、Redis、Docker，具备微服务设计和性能优化经验。'
 const MAX_JOB_DESCRIPTION_LENGTH = 20_000
 const MAX_ANSWER_LENGTH = 10_000
 const MIN_EFFECTIVE_ANSWER_LENGTH = 10
@@ -22,7 +20,7 @@ const lifecycleController = new AbortController()
 const resumes = ref<ResumeDetail[]>([])
 const sessions = ref<InterviewSession[]>([])
 const resumeId = ref<number>()
-const jobDescription = ref(DEFAULT_JOB_DESCRIPTION)
+const jobDescription = ref('')
 const active = ref<InterviewSession | null>(null)
 const answer = ref('')
 const overviewLoading = ref(false)
@@ -184,7 +182,7 @@ onBeforeUnmount(() => lifecycleController.abort())
         <span class="eyebrow">AI MOCK INTERVIEW</span>
         <h1>基于简历的模拟面试</h1>
       </div>
-      <el-tag type="success">最多 5 轮 · 动态追问 · 每轮评分</el-tag>
+      <el-tag type="success">最多 5 轮 · 动态追问 · 每轮评分 · 异常自动降级</el-tag>
     </header>
 
     <div class="interview-layout">
@@ -225,6 +223,7 @@ onBeforeUnmount(() => lifecycleController.abort())
               :rows="7"
               :maxlength="MAX_JOB_DESCRIPTION_LENGTH"
               show-word-limit
+              placeholder="请粘贴目标岗位 JD"
               :disabled="actionPending"
             />
           </el-form-item>
@@ -334,6 +333,9 @@ onBeforeUnmount(() => lifecycleController.abort())
                   :type="turn.score >= 80 ? 'success' : turn.score >= 60 ? 'warning' : 'danger'"
                 >
                   {{ turn.score }} 分
+                </el-tag>
+                <el-tag effect="plain" :type="turn.evaluationSource === 'DEEPSEEK' ? 'success' : 'info'">
+                  {{ turn.evaluationSource === 'DEEPSEEK' ? 'AI 评分' : '规则估分' }}
                 </el-tag>
               </div>
               <h4>{{ turn.question }}</h4>

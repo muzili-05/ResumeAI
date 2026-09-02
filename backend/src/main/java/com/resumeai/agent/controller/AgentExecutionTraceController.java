@@ -1,7 +1,7 @@
 package com.resumeai.agent.controller;
 
 import com.resumeai.agent.dto.AgentExecutionTraceResponse;
-import com.resumeai.agent.service.AgentExecutionTraceService;
+import com.resumeai.agent.service.trace.AgentExecutionTraceService;
 import com.resumeai.common.api.ApiResponse;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;

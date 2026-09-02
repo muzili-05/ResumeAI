@@ -40,18 +40,6 @@ CREATE TABLE IF NOT EXISTS resumes (
  INDEX idx_resumes_owner_status_created (owner_username, status, create_time, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE IF NOT EXISTS job_imports (
- id BIGINT PRIMARY KEY AUTO_INCREMENT,
- owner_username VARCHAR(64) NOT NULL,
- job_title VARCHAR(255) NOT NULL,
- company_name VARCHAR(255),
- job_description TEXT NOT NULL,
- source_url VARCHAR(1000),
- create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
- update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
- INDEX idx_job_imports_owner_created (owner_username, create_time, id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
 CREATE TABLE IF NOT EXISTS interview_records (
  id BIGINT PRIMARY KEY AUTO_INCREMENT,
  owner_username VARCHAR(64) NOT NULL,
@@ -89,10 +77,27 @@ CREATE TABLE IF NOT EXISTS interview_turns (
  feedback TEXT,
  strengths JSON,
  improvements JSON,
+ evaluation_source VARCHAR(32) NOT NULL DEFAULT 'UNKNOWN',
  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
  CONSTRAINT fk_turn_session FOREIGN KEY (session_id) REFERENCES interview_sessions(id) ON DELETE CASCADE,
  UNIQUE KEY uk_session_turn (session_id, turn_no)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+SET @has_interview_evaluation_source = (
+ SELECT COUNT(*)
+ FROM information_schema.columns
+ WHERE table_schema = DATABASE()
+   AND table_name = 'interview_turns'
+   AND column_name = 'evaluation_source'
+);
+SET @add_interview_evaluation_source = IF(
+ @has_interview_evaluation_source = 0,
+ 'ALTER TABLE interview_turns ADD COLUMN evaluation_source VARCHAR(32) NOT NULL DEFAULT ''UNKNOWN'' AFTER improvements',
+ 'SELECT 1'
+);
+PREPARE add_interview_evaluation_source_stmt FROM @add_interview_evaluation_source;
+EXECUTE add_interview_evaluation_source_stmt;
+DEALLOCATE PREPARE add_interview_evaluation_source_stmt;
 
 CREATE TABLE IF NOT EXISTS ai_jobs (
  id BIGINT PRIMARY KEY AUTO_INCREMENT,
@@ -674,4 +679,19 @@ CREATE TABLE IF NOT EXISTS agent_message_consumptions (
    last_delivery_time,
    id
  )
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS dlq_operation_audits (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT,
+ operation_id CHAR(36) NOT NULL,
+ actor VARCHAR(128) NOT NULL,
+ queue_name VARCHAR(128) NOT NULL,
+ action VARCHAR(20) NOT NULL,
+ message_count INT NOT NULL DEFAULT 0,
+ status VARCHAR(20) NOT NULL,
+ reason VARCHAR(200),
+ created_at DATETIME(6) NOT NULL,
+ UNIQUE KEY uk_dlq_operation_id (operation_id),
+ INDEX idx_dlq_audit_queue_time (queue_name, created_at),
+ INDEX idx_dlq_audit_actor_time (actor, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

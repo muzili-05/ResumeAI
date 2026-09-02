@@ -4,32 +4,35 @@ import { ROUTE_NAMES } from '../router'
 
 <template>
   <section class="hero demo-hero">
-    <el-tag type="primary">DeepSeek 驱动的求职演示平台</el-tag>
-    <h1>从一份简历，走完整个求职准备流程</h1>
-    <p>异步解析 PDF，按岗位 JD 生成优化建议，再由 AI 面试官基于简历逐题提问、动态追问并评分。</p>
+    <el-tag type="primary">DeepSeek 驱动 · 模型异常时自动本地降级</el-tag>
+    <h1>从岗位匹配分析，到动态模拟面试</h1>
+    <p>
+      结合简历和岗位 JD
+      生成匹配评分、技能差距及优化建议，再基于完整会话上下文动态提问、追问、评估回答并汇总报告。
+    </p>
     <div class="hero-actions">
       <el-button type="primary" size="large" @click="$router.push({ name: ROUTE_NAMES.RESUMES })">
-        开始体验
+        开始简历与 JD 分析
       </el-button>
-      <el-button size="large" @click="$router.push({ name: ROUTE_NAMES.PROJECT_ANALYSIS })">
-        分析这个项目
+      <el-button size="large" @click="$router.push({ name: ROUTE_NAMES.MOCK_INTERVIEWS })">
+        进入动态模拟面试
       </el-button>
     </div>
     <div class="feature-grid">
       <article>
         <b>01</b>
-        <h3>异步简历解析</h3>
-        <p>上传立即返回，后台线程提取 PDF 并调用 AI。</p>
+        <h3>简历与 JD 匹配</h3>
+        <p>生成岗位匹配分、已匹配技能、待补强技能与可执行优化建议。</p>
       </article>
       <article>
         <b>02</b>
-        <h3>JD 定向优化</h3>
-        <p>技能匹配、差距定位、摘要重写与真实建议。</p>
+        <h3>上下文动态面试</h3>
+        <p>结合简历、JD 和历史问答动态出题、追问，并逐轮评估回答。</p>
       </article>
       <article>
         <b>03</b>
-        <h3>动态模拟面试</h3>
-        <p>根据简历出题，依据回答追问，每轮评分留痕。</p>
+        <h3>可靠降级</h3>
+        <p>模型调用设置超时并捕获异常，服务不可用时仍返回本地规则结果。</p>
       </article>
     </div>
   </section>

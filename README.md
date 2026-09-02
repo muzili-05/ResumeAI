@@ -63,6 +63,12 @@ Set-Location D:\MyJobSpark\careerpilot-agent
 pwsh -NoProfile -File .\scripts\verify-project.ps1
 ```
 
+生产服务器部署（Docker Compose）：
+
+- [部署结构、环境变量、HTTPS、更新与备份指南](docs/production-deployment.md)
+- 生产编排文件：`compose.prod.yml`
+- 生产配置模板：`.env.prod.example`
+
 A6 固定评测与 Provider usage 合约验收：
 
 ```powershell

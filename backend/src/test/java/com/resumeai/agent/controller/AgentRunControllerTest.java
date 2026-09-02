@@ -8,7 +8,7 @@ import com.resumeai.agent.model.AgentArtifactType;
 import com.resumeai.agent.model.AgentRunStatus;
 import com.resumeai.agent.model.AgentStepStatus;
 import com.resumeai.agent.model.AgentStepType;
-import com.resumeai.agent.service.AgentRunService;
+import com.resumeai.agent.service.run.AgentRunService;
 import com.resumeai.common.api.ErrorCode;
 import com.resumeai.common.exception.BusinessException;
 import com.resumeai.common.exception.GlobalExceptionHandler;

@@ -3,7 +3,7 @@ package com.resumeai.agent.controller;
 import com.resumeai.agent.dto.HumanConfirmationAnswerRequest;
 import com.resumeai.agent.dto.HumanConfirmationAnswerResponse;
 import com.resumeai.agent.dto.HumanConfirmationListResponse;
-import com.resumeai.agent.service.HumanConfirmationService;
+import com.resumeai.agent.service.confirmation.HumanConfirmationService;
 import com.resumeai.common.api.ApiResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;

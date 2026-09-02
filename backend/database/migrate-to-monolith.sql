@@ -6,9 +6,6 @@ SELECT * FROM resume_ai_auth.users;
 INSERT IGNORE INTO resume_ai.resumes
 SELECT * FROM resume_ai_resume.resumes;
 
-INSERT IGNORE INTO resume_ai.job_imports
-SELECT * FROM resume_ai_resume.job_imports;
-
 INSERT IGNORE INTO resume_ai.interview_records
 SELECT * FROM resume_ai_interview.interview_records;
 

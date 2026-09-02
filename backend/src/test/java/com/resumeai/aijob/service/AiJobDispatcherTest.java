@@ -4,8 +4,8 @@ import com.resumeai.aijob.config.AiJobProperties;
 import com.resumeai.aijob.event.AiJobReadyEvent;
 import com.resumeai.aijob.mapper.AiJobMapper;
 import com.resumeai.agent.mapper.AgentRunMapper;
-import com.resumeai.agent.service.AgentCheckpointService;
-import com.resumeai.agent.service.AgentLeaseRecoveryService;
+import com.resumeai.agent.service.runtime.checkpoint.AgentCheckpointService;
+import com.resumeai.agent.service.runtime.recovery.AgentLeaseRecoveryService;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

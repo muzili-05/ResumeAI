@@ -1,7 +1,7 @@
 package com.resumeai.agent.controller;
 
 import com.resumeai.agent.dto.AgentExecutionTraceResponse;
-import com.resumeai.agent.service.AgentExecutionTraceService;
+import com.resumeai.agent.service.trace.AgentExecutionTraceService;
 import com.resumeai.common.api.ErrorCode;
 import com.resumeai.common.exception.BusinessException;
 import com.resumeai.common.exception.GlobalExceptionHandler;
