@@ -18,8 +18,6 @@ class ResumeAiApplicationMapperScanTest {
         assertThat(mapperScan).isNotNull();
         assertThat(mapperScan.basePackages())
                 .contains(
-                        "com.resumeai.agent.evidence",
-                        "com.resumeai.agent.mapper",
                         "com.resumeai.aijob.mapper",
                         "com.resumeai.auth.mapper",
                         "com.resumeai.outbox.mapper",

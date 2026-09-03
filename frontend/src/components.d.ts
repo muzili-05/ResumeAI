@@ -11,8 +11,6 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
-    AgentEvidenceTracePanel: typeof import('./components/AgentEvidenceTracePanel.vue')['default']
-    AgentExecutionTracePanel: typeof import('./components/AgentExecutionTracePanel.vue')['default']
     ElAlert: typeof import('element-plus/es')['ElAlert']
     ElButton: typeof import('element-plus/es')['ElButton']
     ElContainer: typeof import('element-plus/es')['ElContainer']
