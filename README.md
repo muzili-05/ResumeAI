@@ -26,6 +26,7 @@ Set-Location ../frontend; npm install; npm run dev
 - [业务逻辑](docs/business-logic.md)
 - [接口文档](docs/api-reference.md)
 - [项目讲解与面试准备](docs/resumeai-project-guide.md)
+- [面试项目完整讲解](docs/interview-project-guide.md)
 - [架构说明](docs/architecture.md)
 - [面试展示版收敛方案](docs/interview-edition-simplification-plan.md)
 
