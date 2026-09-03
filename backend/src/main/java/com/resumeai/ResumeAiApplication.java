@@ -18,8 +18,6 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 )
 @ConfigurationPropertiesScan(basePackages = "com.resumeai")
 @MapperScan(basePackages = {
-        "com.resumeai.agent.evidence",
-        "com.resumeai.agent.mapper",
         "com.resumeai.aijob.mapper",
         "com.resumeai.auth.mapper",
         "com.resumeai.outbox.mapper",

@@ -2,7 +2,6 @@ package com.resumeai.ops.dlq.service;
 
 import com.rabbitmq.client.AMQP;
 import com.rabbitmq.client.GetResponse;
-import com.resumeai.agent.config.AgentDispatchProperties;
 import com.resumeai.observability.ResumeAiMetrics;
 import com.resumeai.ops.dlq.config.DlqAdminProperties;
 import com.resumeai.ops.dlq.entity.DlqOperationAuditEntity;
@@ -43,7 +42,6 @@ public class DlqAdminService {
 
     private final RabbitAdmin rabbitAdmin;
     private final RabbitTemplate rabbitTemplate;
-    private final AgentDispatchProperties agentProperties;
     private final ResumeRabbitProperties resumeProperties;
     private final DlqAdminProperties adminProperties;
     private final DlqOperationAuditMapper auditMapper;
@@ -52,7 +50,6 @@ public class DlqAdminService {
     public DlqAdminService(
             RabbitAdmin rabbitAdmin,
             RabbitTemplate rabbitTemplate,
-            AgentDispatchProperties agentProperties,
             ResumeRabbitProperties resumeProperties,
             DlqAdminProperties adminProperties,
             DlqOperationAuditMapper auditMapper,
@@ -60,7 +57,6 @@ public class DlqAdminService {
     ) {
         this.rabbitAdmin = rabbitAdmin;
         this.rabbitTemplate = rabbitTemplate;
-        this.agentProperties = agentProperties;
         this.resumeProperties = resumeProperties;
         this.adminProperties = adminProperties;
         this.auditMapper = auditMapper;
@@ -178,18 +174,11 @@ public class DlqAdminService {
     }
 
     private List<DlqTarget> targets() {
-        return List.of(
-                new DlqTarget(
-                        agentProperties.getDeadLetterQueue(),
-                        agentProperties.getExchange(),
-                        agentProperties.getRoutingKey()
-                ),
-                new DlqTarget(
-                        resumeProperties.getDeadLetterQueue(),
-                        resumeProperties.getExchange(),
-                        resumeProperties.getRoutingKey()
-                )
-        );
+        return List.of(new DlqTarget(
+                resumeProperties.getDeadLetterQueue(),
+                resumeProperties.getExchange(),
+                resumeProperties.getRoutingKey()
+        ));
     }
 
     private DlqMessageSummary summary(String queue, GetResponse response) {

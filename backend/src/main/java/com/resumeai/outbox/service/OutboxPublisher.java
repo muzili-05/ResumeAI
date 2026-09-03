@@ -2,8 +2,6 @@ package com.resumeai.outbox.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.resumeai.agent.config.AgentDispatchProperties;
-import com.resumeai.agent.messaging.AgentJobReadyMessage;
 import com.resumeai.outbox.config.OutboxProperties;
 import com.resumeai.outbox.entity.OutboxEventEntity;
 import com.resumeai.outbox.mapper.OutboxEventMapper;
@@ -44,7 +42,6 @@ public class OutboxPublisher {
     private final RabbitTemplate rabbitTemplate;
     private final ObjectMapper objectMapper;
     private final ResumeRabbitProperties rabbitProperties;
-    private final AgentDispatchProperties agentDispatchProperties;
     private final OutboxProperties properties;
     private final OutboxFailureService failureService;
 
@@ -128,27 +125,6 @@ public class OutboxPublisher {
                     payload,
                     "1.0.0",
                     rabbitProperties.getPublisherConfirmTimeoutMs()
-            );
-        }
-        if (OutboxEventType.AGENT_JOB_READY.name().equals(event.getEventType())) {
-            AgentJobReadyMessage payload = objectMapper.readValue(
-                    event.getPayloadJson(),
-                    AgentJobReadyMessage.class
-            );
-            payload.validate();
-            if (!event.getEventId().equals(payload.eventId())
-                    || !"AGENT_RUN".equals(event.getAggregateType())
-                    || !event.getAggregateId().equals(payload.runId())) {
-                throw new IllegalArgumentException(
-                        "Agent Outbox 行与消息载荷不一致"
-                );
-            }
-            return new OutboundMessage(
-                    agentDispatchProperties.getExchange(),
-                    agentDispatchProperties.getRoutingKey(),
-                    payload,
-                    payload.schemaVersion(),
-                    agentDispatchProperties.getPublisherConfirmTimeoutMs()
             );
         }
         throw new IllegalArgumentException(
