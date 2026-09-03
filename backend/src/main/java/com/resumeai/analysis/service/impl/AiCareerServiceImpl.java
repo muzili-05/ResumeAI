@@ -101,7 +101,8 @@ public class AiCareerServiceImpl implements AiCareerService {
     public ResumeOptimization optimizeResume(String resumeText, String jobDescription) {
         String system = "你是技术栈匹配分析专家。只返回 JSON。字段为 score(0-100整数)、matchedSkills、missingSkills、optimizedSummary、rewrittenHighlights、suggestions、source，source 固定 DEEPSEEK。score、matchedSkills、missingSkills 只能依据编程语言、框架、数据库、中间件、云原生和开发工具等技术栈计算；抗压能力、沟通能力、责任心、团队协作、学历、工作年限和岗位职责一律不参与匹配或评分。建议必须聚焦技术栈并依据简历真实内容，不得虚构经历。";
         String user = "只比较下面 JD 与简历中的技术栈，并给出技术补强建议。\nJD：\n"
-                + limit(jobDescription) + "\n简历：\n" + limit(resumeText);
+                + limit(jobDescription) + "\n简历：\n" + limit(resumeText)
+                + ragContext(jobDescription);
         return ask("resume_optimize", system, user, ResumeOptimization.class,
                 value -> normalizeOptimization(value, resumeText, jobDescription),
                 () -> fallbackOptimization(resumeText, jobDescription));

@@ -84,6 +84,11 @@ public class AiJobFingerprint {
                 .replaceAll("\\s+", " ");
     }
 
+    /** 为内容不变的简历生成稳定版本，避免仅更新时间变化造成重复任务。 */
+    public String resumeContentVersion(String resumeText) {
+        return "rv_" + sha256(resumeText == null ? "" : resumeText);
+    }
+
     private String requireContentVersion(String value) {
         if (value == null || !value.matches("rv_[0-9a-f]{64}")) {
             throw new IllegalArgumentException("简历内容版本格式不正确");
