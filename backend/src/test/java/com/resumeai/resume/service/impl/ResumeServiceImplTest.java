@@ -10,6 +10,7 @@ import com.resumeai.common.api.PageResponse;
 import com.resumeai.common.exception.BusinessException;
 import com.resumeai.outbox.service.OutboxService;
 import com.resumeai.resume.cache.ResumeCacheService;
+import com.resumeai.resume.cache.ResumeCacheInvalidator;
 import com.resumeai.resume.dto.ResumeQuery;
 import com.resumeai.resume.entity.ResumeEntity;
 import com.resumeai.resume.mapper.ResumeMapper;
@@ -74,7 +75,8 @@ class ResumeServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        service = new ResumeServiceImpl(outboxService, cacheService, storagePath.toString());
+        service = new ResumeServiceImpl(
+                outboxService, cacheService, new ResumeCacheInvalidator(cacheService), storagePath.toString());
         ReflectionTestUtils.setField(service, "baseMapper", mapper);
     }
 

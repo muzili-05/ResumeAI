@@ -335,18 +335,12 @@ public class AiCareerServiceImpl implements AiCareerService {
         if (value == null) {
             throw new IllegalArgumentException("AI 简历优化结果为空");
         }
-        List<String> jdSkills = detectKnownSkills(jobDescription);
-        Set<String> resumeSkills = new LinkedHashSet<>(detectKnownSkills(resumeText));
-        List<String> deterministicMatched = jdSkills.stream().filter(resumeSkills::contains).toList();
-        List<String> deterministicMissing = jdSkills.stream().filter(skill -> !resumeSkills.contains(skill)).toList();
-        List<String> matchedSkills = deterministicMatched;
-        List<String> missingSkills = deterministicMissing;
-        int score = deterministicSkillScore(jdSkills, deterministicMatched);
-        List<String> suggestions = technicalSuggestions(value.suggestions(), deterministicMissing);
+        SkillMatch match = matchSkills(resumeText, jobDescription);
+        List<String> suggestions = technicalSuggestions(value.suggestions(), match.missing());
         return new ResumeOptimization(
-                score,
-                matchedSkills,
-                missingSkills,
+                match.score(),
+                match.matched(),
+                match.missing(),
                 textOrDefault(value.optimizedSummary(), "请突出与目标岗位相关的真实项目经历。"),
                 safeList(value.rewrittenHighlights()),
                 suggestions,
@@ -522,19 +516,17 @@ public class AiCareerServiceImpl implements AiCareerService {
         return result.stream().limit(20).toList();
     }
 
-    /**
-     * 根据 JD 技能命中率计算结构化匹配基础分。真实模型可以给更高分，但不能低于字段层面已经
-     * 证明的技能匹配下界，避免 score 与 matchedSkills/missingSkills 自相矛盾。
-     *
-     * @param jdSkills JD 中识别出的技能
-     * @param matchedSkills 简历已命中的 JD 技能
-     * @return 技能匹配基础分
-     */
-    private int deterministicSkillScore(List<String> jdSkills, List<String> matchedSkills) {
-        return jdSkills.isEmpty()
-                ? 0
-                : Math.round(matchedSkills.size() * 100F / jdSkills.size());
+    /** 模型正常返回与本地降级使用相同的技能集合和评分规则。 */
+    private SkillMatch matchSkills(String resumeText, String jobDescription) {
+        List<String> jdSkills = detectKnownSkills(jobDescription);
+        Set<String> resumeSkills = new LinkedHashSet<>(detectKnownSkills(resumeText));
+        List<String> matched = jdSkills.stream().filter(resumeSkills::contains).toList();
+        List<String> missing = jdSkills.stream().filter(skill -> !resumeSkills.contains(skill)).toList();
+        int score = jdSkills.isEmpty() ? 0 : Math.round(matched.size() * 100F / jdSkills.size());
+        return new SkillMatch(matched, missing, score);
     }
+
+    private record SkillMatch(List<String> matched, List<String> missing, int score) {}
 
     /**
      * 过滤模型返回的软技能建议；技术栈缺失时补充一条可执行且不鼓励造假的建议。
@@ -621,11 +613,9 @@ public class AiCareerServiceImpl implements AiCareerService {
      * @return 来源标记为 LOCAL_DEMO 的简历优化结果
      */
     private ResumeOptimization fallbackOptimization(String resumeText, String jd) {
-        List<String> jdSkills = detectKnownSkills(jd);
-        Set<String> resumeSkills = new LinkedHashSet<>(detectKnownSkills(resumeText));
-        List<String> matched = jdSkills.stream().filter(resumeSkills::contains).toList();
-        List<String> missing = jdSkills.stream().filter(skill -> !resumeSkills.contains(skill)).toList();
-        int score = deterministicSkillScore(jdSkills, matched);
+        SkillMatch match = matchSkills(resumeText, jd);
+        List<String> matched = match.matched();
+        List<String> missing = match.missing();
         List<String> suggestions = new ArrayList<>();
         if (!matched.isEmpty()) {
             suggestions.add("优先展示 " + String.join("、", matched)
@@ -634,7 +624,7 @@ public class AiCareerServiceImpl implements AiCareerService {
         if (!missing.isEmpty()) {
             suggestions.add("JD 关注但简历证据不足：" + String.join("、", missing) + "；只补充真实掌握的内容。");
         }
-        if (jdSkills.isEmpty()) {
+        if (matched.isEmpty() && missing.isEmpty()) {
             suggestions.add("当前 JD 中未识别到可比较的技术栈，请补充明确的语言、框架、数据库或中间件要求。");
         }
         List<String> highlights = meaningfulLines(resumeText).stream()
@@ -643,7 +633,7 @@ public class AiCareerServiceImpl implements AiCareerService {
                 .map(line -> "围绕目标岗位重写：" + line)
                 .toList();
         return new ResumeOptimization(
-                score,
+                match.score(),
                 matched,
                 missing,
                 "具备 " + (matched.isEmpty() ? "基础技术能力" : String.join("、", matched))

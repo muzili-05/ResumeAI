@@ -9,16 +9,14 @@ import { deleteResume, listResumes, uploadResume } from '../api/resume'
 import type { PageResponse, ResumeDetail, ResumeListQuery, ResumeStatus } from '../api/types'
 import { formatDate, statusLabel, statusType } from '../utils/resume'
 import { ROUTE_NAMES } from '../router'
+import { useResumePolling } from '../composables/useResumePolling'
 
 const MAX_UPLOAD_SIZE = 10 * 1024 * 1024
-const POLL_DELAY_MS = 1_600
 const PDF_MIME_TYPES = new Set(['application/pdf', 'application/x-pdf'])
 
 const router = useRouter()
 const uploading = ref(false)
-const loading = ref(false)
 const deletingId = ref<number>()
-const loadError = ref('')
 const resumes = ref<ResumeDetail[]>([])
 const keyword = ref('')
 const status = ref<ResumeStatus | ''>('')
@@ -27,13 +25,21 @@ const size = ref(10)
 const total = ref(0)
 const totalPages = ref(0)
 
-let pollTimer: number | undefined
 let keywordTimer: number | undefined
 let paginationTimer: number | undefined
-let listController: AbortController | undefined
 let uploadController: AbortController | undefined
-let latestListRequest = 0
 let unmounted = false
+
+const {
+  loading,
+  loadError,
+  load: loadResumes,
+} = useResumePolling({
+  request: (signal) => listResumes(currentQuery(), { signal }),
+  apply: applyPage,
+  shouldPoll: () => resumes.value.some((item) => item.status === 'PROCESSING'),
+  errorMessage: '简历列表加载失败，请稍后重试',
+})
 
 function currentQuery(): ResumeListQuery {
   const normalizedKeyword = keyword.value.trim()
@@ -45,55 +51,12 @@ function currentQuery(): ResumeListQuery {
   }
 }
 
-function stopPolling() {
-  if (pollTimer !== undefined) {
-    window.clearTimeout(pollTimer)
-    pollTimer = undefined
-  }
-}
-
-function schedulePolling() {
-  stopPolling()
-  if (unmounted || !resumes.value.some((item) => item.status === 'PROCESSING')) return
-
-  pollTimer = window.setTimeout(() => {
-    pollTimer = undefined
-    if (!unmounted) void loadResumes(false)
-  }, POLL_DELAY_MS)
-}
-
 function applyPage(result: PageResponse<ResumeDetail>) {
   resumes.value = result.items
   total.value = result.total
   totalPages.value = result.totalPages
   page.value = result.page
   size.value = result.size
-}
-
-async function loadResumes(showLoading = true) {
-  const requestId = ++latestListRequest
-  listController?.abort()
-  stopPolling()
-
-  const controller = new AbortController()
-  listController = controller
-  if (showLoading) loading.value = true
-  loadError.value = ''
-
-  try {
-    const result = await listResumes(currentQuery(), { signal: controller.signal })
-    if (unmounted || requestId !== latestListRequest) return
-    applyPage(result)
-  } catch (error: unknown) {
-    if (controller.signal.aborted || unmounted || requestId !== latestListRequest) return
-    loadError.value = getErrorMessage(error, '简历列表加载失败，请稍后重试')
-  } finally {
-    if (requestId === latestListRequest) {
-      if (listController === controller) listController = undefined
-      loading.value = false
-      schedulePolling()
-    }
-  }
 }
 
 function cancelKeywordTimer() {
@@ -225,10 +188,8 @@ async function removeResume(row: ResumeDetail) {
 onMounted(() => void loadResumes())
 onBeforeUnmount(() => {
   unmounted = true
-  stopPolling()
   cancelKeywordTimer()
   if (paginationTimer !== undefined) window.clearTimeout(paginationTimer)
-  listController?.abort()
   uploadController?.abort()
 })
 </script>

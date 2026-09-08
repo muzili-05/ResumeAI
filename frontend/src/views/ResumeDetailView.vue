@@ -1,76 +1,39 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { ArrowLeft, Loading } from '@element-plus/icons-vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getErrorMessage } from '../api/errors'
 import { getResume } from '../api/resume'
 import type { ResumeDetail } from '../api/types'
 import { formatDate, parseResumeProfile, statusLabel, statusType } from '../utils/resume'
 import { ROUTE_NAMES } from '../router'
-
-const POLL_DELAY_MS = 1_600
+import { useResumePolling } from '../composables/useResumePolling'
 
 const route = useRoute()
 const router = useRouter()
 const resume = ref<ResumeDetail | null>(null)
-const loading = ref(false)
-const loadError = ref('')
-
-let controller: AbortController | undefined
-let pollTimer: number | undefined
-let latestRequest = 0
-let unmounted = false
 
 const resumeId = computed(() => Number(route.params.id))
 const validResumeId = computed(() => Number.isSafeInteger(resumeId.value) && resumeId.value > 0)
 const profile = computed(() => parseResumeProfile(resume.value?.parsedProfile))
 
-function stopPolling() {
-  if (pollTimer !== undefined) {
-    window.clearTimeout(pollTimer)
-    pollTimer = undefined
-  }
-}
-
-function schedulePolling() {
-  stopPolling()
-  if (unmounted || resume.value?.status !== 'PROCESSING') return
-
-  pollTimer = window.setTimeout(() => {
-    pollTimer = undefined
-    if (!unmounted) void loadResume(false)
-  }, POLL_DELAY_MS)
-}
+const { loading, loadError, load, cancel } = useResumePolling({
+  request: (signal) => getResume(resumeId.value, { signal }),
+  apply: (result) => {
+    resume.value = result
+  },
+  shouldPoll: () => resume.value?.status === 'PROCESSING',
+  errorMessage: '简历详情加载失败，请稍后重试',
+})
 
 async function loadResume(showLoading = true) {
   if (!validResumeId.value) {
+    cancel()
     loadError.value = '简历编号无效，请从简历列表重新进入。'
     resume.value = null
     return
   }
 
-  const requestId = ++latestRequest
-  controller?.abort()
-  stopPolling()
-  const nextController = new AbortController()
-  controller = nextController
-  if (showLoading) loading.value = true
-  loadError.value = ''
-
-  try {
-    const result = await getResume(resumeId.value, { signal: nextController.signal })
-    if (unmounted || requestId !== latestRequest) return
-    resume.value = result
-  } catch (error: unknown) {
-    if (nextController.signal.aborted || unmounted || requestId !== latestRequest) return
-    loadError.value = getErrorMessage(error, '简历详情加载失败，请稍后重试')
-  } finally {
-    if (requestId === latestRequest) {
-      if (controller === nextController) controller = undefined
-      loading.value = false
-      schedulePolling()
-    }
-  }
+  await load(showLoading)
 }
 
 function goBack() {
@@ -88,11 +51,6 @@ watch(
 )
 
 onMounted(() => void loadResume())
-onBeforeUnmount(() => {
-  unmounted = true
-  stopPolling()
-  controller?.abort()
-})
 </script>
 
 <template>

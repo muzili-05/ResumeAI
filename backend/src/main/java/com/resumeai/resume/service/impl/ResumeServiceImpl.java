@@ -8,6 +8,7 @@ import com.resumeai.common.api.PageResponse;
 import com.resumeai.common.exception.BusinessException;
 import com.resumeai.outbox.service.OutboxService;
 import com.resumeai.resume.cache.ResumeCacheService;
+import com.resumeai.resume.cache.ResumeCacheInvalidator;
 import com.resumeai.resume.dto.ResumeQuery;
 import com.resumeai.resume.entity.ResumeEntity;
 import com.resumeai.resume.mapper.ResumeMapper;
@@ -48,20 +49,24 @@ public class ResumeServiceImpl
 
     private final OutboxService outboxService;
     private final ResumeCacheService cacheService;
+    private final ResumeCacheInvalidator cacheInvalidator;
     private final Path storagePath;
 
     /**
      * @param outboxService 可靠事件写入服务
      * @param cacheService 简历缓存服务
+     * @param cacheInvalidator 事务提交后的缓存清理能力
      * @param storagePath 原始 PDF 存储目录
      */
     public ResumeServiceImpl(
             OutboxService outboxService,
             ResumeCacheService cacheService,
+            ResumeCacheInvalidator cacheInvalidator,
             @Value("${resume.storage-path:./data/resumes}") String storagePath
     ) {
         this.outboxService = outboxService;
         this.cacheService = cacheService;
+        this.cacheInvalidator = cacheInvalidator;
         this.storagePath = Paths.get(storagePath).toAbsolutePath().normalize();
     }
 
@@ -139,7 +144,7 @@ public class ResumeServiceImpl
         if (!removeById(id)) {
             throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "简历不存在");
         }
-        evictDetailAfterCommit(username, id);
+        cacheInvalidator.evictDetailAfterCommit(username, id);
         deleteStoredFileAfterCommit(entity.getFilePath());
         log.info("event=resume_deleted resumeId={} username={}", id, username);
     }
@@ -283,22 +288,6 @@ public class ResumeServiceImpl
             @Override
             public void afterCommit() {
                 delete(path);
-            }
-        });
-    }
-
-    /**
-     * 数据库提交后再删除缓存，防止并发读在事务提交前回源旧数据并把已删除简历重新写回 Redis。
-     */
-    private void evictDetailAfterCommit(String username, Long resumeId) {
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            cacheService.evictDetail(username, resumeId);
-            return;
-        }
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                cacheService.evictDetail(username, resumeId);
             }
         });
     }
