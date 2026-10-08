@@ -1,6 +1,6 @@
 package com.resumeai.resume.service;
 
-import com.resumeai.analysisclient.AnalysisModels;
+import com.resumeai.aicontract.AiModels;
 
 /**
  * Coordinates resume data with the in-process analysis capability.
@@ -14,7 +14,7 @@ public interface ResumeAnalysisService {
      * @param username 当前用户名
      * @return 简历匹配与优化结果
      */
-    AnalysisModels.ResumeOptimization optimize(
+    AiModels.ResumeOptimization optimize(
             Long id,
             String jobDescription,
             String username

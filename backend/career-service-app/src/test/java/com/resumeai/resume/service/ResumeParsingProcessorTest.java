@@ -1,9 +1,10 @@
 package com.resumeai.resume.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.resumeai.analysisclient.AnalysisClient;
-import com.resumeai.analysisclient.AnalysisModels;
-import com.resumeai.common.api.ApiResponse;
+import com.resumeai.aiclient.CareerAiGateway;
+import com.resumeai.aicontract.AiModels;
+import com.resumeai.common.api.ErrorCode;
+import com.resumeai.common.exception.BusinessException;
 import com.resumeai.resume.cache.ResumeCacheService;
 import com.resumeai.resume.config.ResumeProcessingProperties;
 import com.resumeai.resume.entity.ResumeEntity;
@@ -36,13 +37,13 @@ class ResumeParsingProcessorTest {
     @Test
     void shouldParsePdfPersistResultAndEvictStaleCache() throws Exception {
         ResumeMapper mapper = mock(ResumeMapper.class);
-        AnalysisClient analysisClient = mock(AnalysisClient.class);
+        CareerAiGateway aiGateway = mock(CareerAiGateway.class);
         ResumeCacheService cacheService = mock(ResumeCacheService.class);
         ResumeEntity entity = processingResume(createTextPdf());
         when(mapper.selectById(42L)).thenReturn(entity);
         when(mapper.updateParsingResultIfProcessing(entity)).thenReturn(1);
-        when(analysisClient.parse(any())).thenReturn(ApiResponse.ok(
-                new AnalysisModels.ResumeProfile(
+        when(aiGateway.parse(any())).thenReturn(
+                new AiModels.ResumeProfile(
                         "Java 后端开发",
                         List.of("Java"),
                         List.of("项目"),
@@ -50,9 +51,9 @@ class ResumeParsingProcessorTest {
                         List.of("Spring Boot"),
                         "LOCAL_DEMO"
                 )
-        ));
+        );
 
-        processor(mapper, analysisClient, cacheService).process(42L);
+        processor(mapper, aiGateway, cacheService).process(42L);
 
         assertThat(entity.getStatus()).isEqualTo(ResumeStatus.PARSED.name());
         assertThat(entity.getOriginalText()).contains("Java Spring Boot");
@@ -65,43 +66,43 @@ class ResumeParsingProcessorTest {
     @Test
     void shouldSkipDuplicateMessageWhenResumeIsAlreadyTerminal() {
         ResumeMapper mapper = mock(ResumeMapper.class);
-        AnalysisClient analysisClient = mock(AnalysisClient.class);
+        CareerAiGateway aiGateway = mock(CareerAiGateway.class);
         ResumeCacheService cacheService = mock(ResumeCacheService.class);
         ResumeEntity entity = processingResume(tempDir.resolve("not-needed.pdf"));
         entity.setStatus(ResumeStatus.PARSED.name());
         when(mapper.selectById(42L)).thenReturn(entity);
 
-        processor(mapper, analysisClient, cacheService).process(42L);
+        processor(mapper, aiGateway, cacheService).process(42L);
 
-        verifyNoInteractions(analysisClient, cacheService);
+        verifyNoInteractions(aiGateway, cacheService);
     }
 
     @Test
     void shouldKeepExtractedTextAndPersistFailureWhenAnalysisFails() throws Exception {
         ResumeMapper mapper = mock(ResumeMapper.class);
-        AnalysisClient analysisClient = mock(AnalysisClient.class);
+        CareerAiGateway aiGateway = mock(CareerAiGateway.class);
         ResumeCacheService cacheService = mock(ResumeCacheService.class);
         ResumeEntity entity = processingResume(createTextPdf());
         when(mapper.selectById(42L)).thenReturn(entity);
         when(mapper.updateParsingResultIfProcessing(entity)).thenReturn(1);
-        when(analysisClient.parse(any()))
-                .thenThrow(new IllegalStateException("No fallback available."));
+        when(aiGateway.parse(any()))
+                .thenThrow(new BusinessException(ErrorCode.UPSTREAM_SERVICE_ERROR, "AI 服务暂时不可用"));
 
-        processor(mapper, analysisClient, cacheService).process(42L);
+        processor(mapper, aiGateway, cacheService).process(42L);
 
         assertThat(entity.getStatus()).isEqualTo(ResumeStatus.FAILED.name());
         assertThat(entity.getOriginalText()).contains("Java Spring Boot");
-        assertThat(entity.getErrorMessage()).contains("No fallback available");
+        assertThat(entity.getErrorMessage()).contains("AI 服务暂时不可用");
     }
 
     private ResumeParsingProcessor processor(
             ResumeMapper mapper,
-            AnalysisClient analysisClient,
+            CareerAiGateway aiGateway,
             ResumeCacheService cacheService
     ) {
         return new ResumeParsingProcessor(
                 mapper,
-                analysisClient,
+                aiGateway,
                 new ObjectMapper().findAndRegisterModules(),
                 cacheService,
                 new ResumeProcessingProperties()

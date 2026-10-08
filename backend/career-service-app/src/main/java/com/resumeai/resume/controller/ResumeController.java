@@ -1,6 +1,6 @@
 package com.resumeai.resume.controller;
 
-import com.resumeai.analysisclient.AnalysisModels;
+import com.resumeai.aicontract.AiModels;
 import com.resumeai.common.api.ApiResponse;
 import com.resumeai.common.api.ErrorCode;
 import com.resumeai.common.api.PageResponse;
@@ -109,7 +109,7 @@ public class ResumeController {
      * @return 方法执行结果
      */
     @PostMapping({"/{id}/analysis", "/{id}/optimize"})
-    public ApiResponse<AnalysisModels.ResumeOptimization> optimize(
+    public ApiResponse<AiModels.ResumeOptimization> optimize(
             @PathVariable @Positive Long id,
             @Valid @RequestBody AnalyzeResumeRequest request,
             Authentication authentication

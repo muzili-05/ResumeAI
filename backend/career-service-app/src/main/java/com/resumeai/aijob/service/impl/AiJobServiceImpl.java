@@ -11,7 +11,7 @@ import com.resumeai.aijob.model.AiJobStatus;
 import com.resumeai.aijob.model.AiJobType;
 import com.resumeai.aijob.service.AiJobFingerprint;
 import com.resumeai.aijob.service.AiJobService;
-import com.resumeai.analysisclient.AnalysisModels;
+import com.resumeai.aicontract.AiModels;
 import com.resumeai.common.api.ErrorCode;
 import com.resumeai.common.exception.BusinessException;
 import com.resumeai.resume.model.ResumeStatus;
@@ -82,8 +82,8 @@ public class AiJobServiceImpl implements AiJobService {
     private void dispatchIfPending(AiJobEntity job) { if (AiJobStatus.PENDING.name().equals(job.getStatus())) dispatch(job); }
     private void dispatch(AiJobEntity job) { eventPublisher.publishEvent(new AiJobReadyEvent(job.getId())); }
     private AiJobResponse toResponse(AiJobEntity job) {
-        AnalysisModels.ResumeOptimization result = null;
-        if (job.getResultJson() != null && !job.getResultJson().isBlank()) try { result = objectMapper.readValue(job.getResultJson(), AnalysisModels.ResumeOptimization.class); } catch (Exception exception) { log.error("event=ai_job_result_invalid jobId={}", job.getId(), exception); }
+        AiModels.ResumeOptimization result = null;
+        if (job.getResultJson() != null && !job.getResultJson().isBlank()) try { result = objectMapper.readValue(job.getResultJson(), AiModels.ResumeOptimization.class); } catch (Exception exception) { log.error("event=ai_job_result_invalid jobId={}", job.getId(), exception); }
         return new AiJobResponse(job.getId(), job.getJobType(), job.getResumeId(), null, job.getStatus(), result, job.getResultSource(), job.getErrorCode(), job.getErrorMessage(), job.getRetryCount() == null ? 0 : job.getRetryCount(), job.getLatencyMs(), job.getCreateTime(), job.getUpdateTime());
     }
 }

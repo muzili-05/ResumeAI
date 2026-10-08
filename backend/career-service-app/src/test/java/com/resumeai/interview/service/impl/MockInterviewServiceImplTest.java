@@ -3,7 +3,8 @@ package com.resumeai.interview.service.impl;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.resumeai.common.api.ApiResponse;
 import com.resumeai.common.exception.BusinessException;
-import com.resumeai.interview.client.AnalysisClient;
+import com.resumeai.aiclient.CareerAiGateway;
+import com.resumeai.aicontract.AiModels;
 import com.resumeai.interview.client.RemoteModels;
 import com.resumeai.interview.client.ResumeClient;
 import com.resumeai.interview.dto.InterviewSessionResponse;
@@ -36,7 +37,7 @@ class MockInterviewServiceImplTest {
     private InterviewSessionMapper sessionMapper;
     private InterviewTurnMapper turnMapper;
     private ResumeClient resumeClient;
-    private AnalysisClient analysisClient;
+    private CareerAiGateway aiGateway;
     private PlatformTransactionManager transactionManager;
     private MockInterviewServiceImpl service;
 
@@ -45,13 +46,13 @@ class MockInterviewServiceImplTest {
         sessionMapper = mock(InterviewSessionMapper.class);
         turnMapper = mock(InterviewTurnMapper.class);
         resumeClient = mock(ResumeClient.class);
-        analysisClient = mock(AnalysisClient.class);
+        aiGateway = mock(CareerAiGateway.class);
         transactionManager = mock(PlatformTransactionManager.class);
         service = new MockInterviewServiceImpl(
                 sessionMapper,
                 turnMapper,
                 resumeClient,
-                analysisClient,
+                aiGateway,
                 new ObjectMapper(),
                 transactionManager,
                 5
@@ -92,8 +93,8 @@ class MockInterviewServiceImplTest {
                         "2026-07-15T00:00:00"
                 )
         ));
-        when(analysisClient.evaluate(any())).thenReturn(ApiResponse.ok(
-                new RemoteModels.EvaluationResponse(
+        when(aiGateway.evaluate(any())).thenReturn(
+                new AiModels.InterviewEvaluation(
                         80,
                         "回答清晰",
                         List.of("结构完整"),
@@ -101,10 +102,10 @@ class MockInterviewServiceImplTest {
                         "继续追问",
                         "DEEPSEEK"
                 )
-        ));
-        when(analysisClient.question(any())).thenReturn(ApiResponse.ok(
-                new RemoteModels.QuestionResponse("下一题", "项目", "继续深入", "DEEPSEEK")
-        ));
+        );
+        when(aiGateway.question(any())).thenReturn(
+                new AiModels.InterviewQuestion("下一题", "项目", "继续深入", "DEEPSEEK")
+        );
         when(turnMapper.insert(any(InterviewTurnEntity.class)))
                 .thenThrow(new DuplicateKeyException("duplicate turn"));
 
@@ -112,9 +113,9 @@ class MockInterviewServiceImplTest {
                 .isInstanceOf(BusinessException.class)
                 .hasMessage("本题已提交，请刷新后继续");
 
-        InOrder order = inOrder(analysisClient, transactionManager);
-        order.verify(analysisClient).evaluate(any());
-        order.verify(analysisClient).question(any());
+        InOrder order = inOrder(aiGateway, transactionManager);
+        order.verify(aiGateway).evaluate(any());
+        order.verify(aiGateway).question(any());
         order.verify(transactionManager).getTransaction(any(TransactionDefinition.class));
         ArgumentCaptor<InterviewTurnEntity> turnCaptor = ArgumentCaptor.forClass(InterviewTurnEntity.class);
         verify(turnMapper).insert(turnCaptor.capture());
@@ -141,7 +142,7 @@ class MockInterviewServiceImplTest {
         assertThat(response.overallScore()).isEqualByComparingTo("75.0");
         assertThat(response.summary())
                 .contains("共完成 2 轮", "技术说明清晰", "能够说明方案取舍", "补充量化结果", "补充压测数据");
-        verifyNoInteractions(analysisClient);
+        verifyNoInteractions(aiGateway);
         verify(sessionMapper).updateById(session);
     }
 

@@ -2,7 +2,7 @@ package com.resumeai.resume.cache;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.resumeai.analysisclient.AnalysisModels;
+import com.resumeai.aicontract.AiModels;
 import com.resumeai.resume.config.ResumeCacheProperties;
 import com.resumeai.resume.model.ResumeDetail;
 import com.resumeai.resume.model.ResumeStatus;
@@ -96,7 +96,7 @@ public class RedisResumeCacheService implements ResumeCacheService {
      * @return 方法执行结果
      */
     @Override
-    public Optional<AnalysisModels.ResumeOptimization> getOptimization(
+    public Optional<AiModels.ResumeOptimization> getOptimization(
             String username,
             Long resumeId,
             LocalDateTime resumeUpdatedAt,
@@ -104,7 +104,7 @@ public class RedisResumeCacheService implements ResumeCacheService {
     ) {
         return read(
                 keyFactory.optimizationKey(username, resumeId, resumeUpdatedAt, jobDescription),
-                AnalysisModels.ResumeOptimization.class,
+                AiModels.ResumeOptimization.class,
                 "optimization"
         );
     }
@@ -128,7 +128,7 @@ public class RedisResumeCacheService implements ResumeCacheService {
             Long resumeId,
             LocalDateTime resumeUpdatedAt,
             String jobDescription,
-            AnalysisModels.ResumeOptimization optimization
+            AiModels.ResumeOptimization optimization
     ) {
         write(
                 keyFactory.optimizationKey(username, resumeId, resumeUpdatedAt, jobDescription),

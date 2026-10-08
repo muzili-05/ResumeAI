@@ -1,7 +1,7 @@
 package com.resumeai.resume.service.impl;
 
-import com.resumeai.analysisclient.AnalysisClient;
-import com.resumeai.analysisclient.AnalysisModels;
+import com.resumeai.aiclient.CareerAiGateway;
+import com.resumeai.aicontract.AiModels;
 import com.resumeai.common.api.ErrorCode;
 import com.resumeai.common.exception.BusinessException;
 import com.resumeai.resume.cache.ResumeCacheService;
@@ -18,7 +18,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class ResumeAnalysisServiceImpl implements ResumeAnalysisService {
     private final ResumeService resumeService;
-    private final AnalysisClient analysisClient;
+    private final CareerAiGateway aiGateway;
     private final ResumeCacheService cacheService;
 
     /**
@@ -32,7 +32,7 @@ public class ResumeAnalysisServiceImpl implements ResumeAnalysisService {
      * @return 方法执行结果
      */
     @Override
-    public AnalysisModels.ResumeOptimization optimize(Long id, String jd, String username) {
+    public AiModels.ResumeOptimization optimize(Long id, String jd, String username) {
         var resume = resumeService.findById(id, username)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "简历不存在"));
 
@@ -53,26 +53,20 @@ public class ResumeAnalysisServiceImpl implements ResumeAnalysisService {
             return cached.get();
         }
 
-        var response = analysisClient.optimize(
-                new AnalysisModels.ResumeOptimizeRequest(resume.extractedText(), jd));
-
-        if (response == null || !response.success() || response.data() == null) {
-            throw new BusinessException(
-                    ErrorCode.UPSTREAM_SERVICE_ERROR,
-                    response == null || response.message() == null ? "简历优化失败" : response.message()
-            );
-        }
+        // 网关在 AI 服务失败或返回空结果时抛出 UPSTREAM_SERVICE_ERROR。
+        AiModels.ResumeOptimization result = aiGateway.optimize(
+                new AiModels.ResumeOptimizeRequest(resume.extractedText(), jd));
 
         // 模型故障时的 LOCAL_DEMO 只是临时降级结果，不应缓存 30 分钟掩盖模型恢复。
-        if (!"LOCAL_DEMO".equalsIgnoreCase(response.data().source())) {
+        if (!"LOCAL_DEMO".equalsIgnoreCase(result.source())) {
             cacheService.putOptimization(
                     username,
                     id,
                     resume.updatedAt(),
                     jd,
-                    response.data()
+                    result
             );
         }
-        return response.data();
+        return result;
     }
 }

@@ -1,8 +1,8 @@
 package com.resumeai.resume.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.resumeai.analysisclient.AnalysisClient;
-import com.resumeai.analysisclient.AnalysisModels;
+import com.resumeai.aiclient.CareerAiGateway;
+import com.resumeai.aicontract.AiModels;
 import com.resumeai.resume.cache.ResumeCacheService;
 import com.resumeai.resume.config.ResumeProcessingProperties;
 import com.resumeai.resume.entity.ResumeEntity;
@@ -27,7 +27,7 @@ import java.time.LocalDateTime;
 @Slf4j
 public class ResumeParsingProcessor {
     private final ResumeMapper mapper;
-    private final AnalysisClient analysisClient;
+    private final CareerAiGateway aiGateway;
     private final ObjectMapper objectMapper;
     private final ResumeCacheService cacheService;
     private final ResumeProcessingProperties processingProperties;
@@ -98,14 +98,8 @@ public class ResumeParsingProcessor {
             String analysisText = text.length() <= processingProperties.getAiInputChars()
                     ? text
                     : text.substring(0, processingProperties.getAiInputChars());
-            var response = analysisClient.parse(new AnalysisModels.ResumeParseRequest(analysisText));
-            if (response == null || !response.success() || response.data() == null) {
-                String message = response == null || response.message() == null
-                        ? "分析服务无响应"
-                        : response.message();
-                throw new IllegalStateException(message);
-            }
-            entity.setParsedProfile(objectMapper.writeValueAsString(response.data()));
+            AiModels.ResumeProfile profile = aiGateway.parse(new AiModels.ResumeParseRequest(analysisText));
+            entity.setParsedProfile(objectMapper.writeValueAsString(profile));
             entity.setStatus(ResumeStatus.PARSED.name());
             entity.setErrorMessage(null);
         }

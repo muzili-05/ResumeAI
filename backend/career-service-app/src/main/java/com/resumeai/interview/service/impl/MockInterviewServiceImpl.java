@@ -3,10 +3,11 @@ package com.resumeai.interview.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.resumeai.aiclient.CareerAiGateway;
+import com.resumeai.aicontract.AiModels;
 import com.resumeai.common.api.ApiResponse;
 import com.resumeai.common.api.ErrorCode;
 import com.resumeai.common.exception.BusinessException;
-import com.resumeai.interview.client.AnalysisClient;
 import com.resumeai.interview.client.RemoteModels;
 import com.resumeai.interview.client.ResumeClient;
 import com.resumeai.interview.dto.InterviewSessionResponse;
@@ -42,7 +43,7 @@ public class MockInterviewServiceImpl implements MockInterviewService {
     private final InterviewSessionMapper sessionMapper;
     private final InterviewTurnMapper turnMapper;
     private final ResumeClient resumeClient;
-    private final AnalysisClient analysisClient;
+    private final CareerAiGateway aiGateway;
     private final ObjectMapper objectMapper;
     private final TransactionTemplate transactionTemplate;
     private final int maxTurns;
@@ -51,7 +52,7 @@ public class MockInterviewServiceImpl implements MockInterviewService {
      * @param sessionMapper 面试会话数据访问器
      * @param turnMapper 面试轮次数据访问器
      * @param resumeClient 简历模块适配器
-     * @param analysisClient AI 分析模块适配器
+     * @param aiGateway AI 服务调用网关
      * @param objectMapper JSON 序列化器
      * @param transactionManager 事务管理器
      * @param maxTurns 单场面试最大轮数
@@ -60,7 +61,7 @@ public class MockInterviewServiceImpl implements MockInterviewService {
             InterviewSessionMapper sessionMapper,
             InterviewTurnMapper turnMapper,
             ResumeClient resumeClient,
-            AnalysisClient analysisClient,
+            CareerAiGateway aiGateway,
             ObjectMapper objectMapper,
             PlatformTransactionManager transactionManager,
             @Value("${interview.max-turns:5}") int maxTurns
@@ -68,7 +69,7 @@ public class MockInterviewServiceImpl implements MockInterviewService {
         this.sessionMapper = sessionMapper;
         this.turnMapper = turnMapper;
         this.resumeClient = resumeClient;
-        this.analysisClient = analysisClient;
+        this.aiGateway = aiGateway;
         this.objectMapper = objectMapper;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         if (maxTurns < 1) {
@@ -89,16 +90,11 @@ public class MockInterviewServiceImpl implements MockInterviewService {
     public InterviewSessionResponse start(StartInterviewRequest request, String username) {
         String jobDescription = request.jobDescription().trim();
         RemoteModels.ResumeDetail resume = loadResume(request.resumeId(), username);
-        RemoteModels.QuestionResponse question = unwrap(
-                analysisClient.question(
-                        new RemoteModels.QuestionRequest(
-                                resume.extractedText(),
-                                jobDescription,
-                                List.of()
-                        )
-                ),
-                "生成面试题失败"
-        );
+        AiModels.InterviewQuestion question = aiGateway.question(new AiModels.InterviewQuestionRequest(
+                resume.extractedText(),
+                jobDescription,
+                List.of()
+        ));
 
         InterviewSessionEntity session = new InterviewSessionEntity();
         session.setOwnerUsername(username);
@@ -134,21 +130,16 @@ public class MockInterviewServiceImpl implements MockInterviewService {
         }
         List<InterviewTurnEntity> previousTurns = turns(sessionId);
         RemoteModels.ResumeDetail resume = loadResume(sessionSnapshot.getResumeId(), username);
-        List<RemoteModels.TurnContext> history = previousTurns.stream()
+        List<AiModels.InterviewTurnContext> history = previousTurns.stream()
                 .map(this::toContext)
                 .toList();
-        RemoteModels.EvaluationResponse evaluation = unwrap(
-                analysisClient.evaluate(
-                        new RemoteModels.EvaluationRequest(
-                                resume.extractedText(),
-                                sessionSnapshot.getJobDescription(),
-                                sessionSnapshot.getCurrentQuestion(),
-                                normalizedAnswer,
-                                history
-                        )
-                ),
-                "面试评分失败"
-        );
+        AiModels.InterviewEvaluation evaluation = aiGateway.evaluate(new AiModels.InterviewEvaluationRequest(
+                resume.extractedText(),
+                sessionSnapshot.getJobDescription(),
+                sessionSnapshot.getCurrentQuestion(),
+                normalizedAnswer,
+                history
+        ));
 
         InterviewTurnEntity pendingTurn = createTurn(
                 sessionId,
@@ -162,19 +153,14 @@ public class MockInterviewServiceImpl implements MockInterviewService {
 
         String nextQuestion = null;
         if (allTurns.size() < maxTurns) {
-            List<RemoteModels.TurnContext> nextHistory = allTurns.stream()
+            List<AiModels.InterviewTurnContext> nextHistory = allTurns.stream()
                     .map(this::toContext)
                     .toList();
-            RemoteModels.QuestionResponse questionResponse = unwrap(
-                    analysisClient.question(
-                            new RemoteModels.QuestionRequest(
-                                    resume.extractedText(),
-                                    sessionSnapshot.getJobDescription(),
-                                    nextHistory
-                            )
-                    ),
-                    "生成追问失败"
-            );
+            AiModels.InterviewQuestion questionResponse = aiGateway.question(new AiModels.InterviewQuestionRequest(
+                    resume.extractedText(),
+                    sessionSnapshot.getJobDescription(),
+                    nextHistory
+            ));
             nextQuestion = questionResponse.question();
         }
 
@@ -348,7 +334,7 @@ public class MockInterviewServiceImpl implements MockInterviewService {
             int turnNo,
             String question,
             String answer,
-            RemoteModels.EvaluationResponse evaluation
+            AiModels.InterviewEvaluation evaluation
     ) {
         InterviewTurnEntity turn = new InterviewTurnEntity();
         turn.setSessionId(sessionId);
@@ -402,8 +388,8 @@ public class MockInterviewServiceImpl implements MockInterviewService {
                 .orderByAsc(InterviewTurnEntity::getTurnNo));
     }
 
-    private RemoteModels.TurnContext toContext(InterviewTurnEntity turn) {
-        return new RemoteModels.TurnContext(
+    private AiModels.InterviewTurnContext toContext(InterviewTurnEntity turn) {
+        return new AiModels.InterviewTurnContext(
                 turn.getQuestion(),
                 turn.getAnswer(),
                 turn.getScore(),

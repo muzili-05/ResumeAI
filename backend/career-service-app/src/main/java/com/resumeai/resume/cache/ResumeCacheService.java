@@ -1,6 +1,6 @@
 package com.resumeai.resume.cache;
 
-import com.resumeai.analysisclient.AnalysisModels;
+import com.resumeai.aicontract.AiModels;
 import com.resumeai.resume.model.ResumeDetail;
 
 import java.time.LocalDateTime;
@@ -44,7 +44,7 @@ public interface ResumeCacheService {
      * @param jobDescription 目标岗位描述
      * @return 命中时返回优化结果
      */
-    Optional<AnalysisModels.ResumeOptimization> getOptimization(
+    Optional<AiModels.ResumeOptimization> getOptimization(
             String username,
             Long resumeId,
             LocalDateTime resumeUpdatedAt,
@@ -65,6 +65,6 @@ public interface ResumeCacheService {
             Long resumeId,
             LocalDateTime resumeUpdatedAt,
             String jobDescription,
-            AnalysisModels.ResumeOptimization optimization
+            AiModels.ResumeOptimization optimization
     );
 }

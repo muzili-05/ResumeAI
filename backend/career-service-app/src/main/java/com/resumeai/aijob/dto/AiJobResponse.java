@@ -1,6 +1,6 @@
 package com.resumeai.aijob.dto;
 
-import com.resumeai.analysisclient.AnalysisModels;
+import com.resumeai.aicontract.AiModels;
 
 import java.time.LocalDateTime;
 
@@ -27,7 +27,7 @@ public record AiJobResponse(
         Long resumeId,
         Long agentRunId,
         String status,
-        AnalysisModels.ResumeOptimization result,
+        AiModels.ResumeOptimization result,
         String resultSource,
         String errorCode,
         String errorMessage,
@@ -44,7 +44,7 @@ public record AiJobResponse(
             String jobType,
             Long resumeId,
             String status,
-            AnalysisModels.ResumeOptimization result,
+            AiModels.ResumeOptimization result,
             String resultSource,
             String errorCode,
             String errorMessage,
