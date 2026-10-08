@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "resumeai-dev": {
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "D:\\MyJobSpark\\careerpilot-agent\\tools\\resumeai-dev-mcp\\run.ps1"
+      ]
+    }
+  }
+}

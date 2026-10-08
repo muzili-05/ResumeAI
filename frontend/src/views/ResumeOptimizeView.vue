@@ -1,30 +1,464 @@
 <script setup lang="ts">
+import {
+  ArrowLeft,
+  CircleCheckFilled,
+  DataAnalysis,
+  Document,
+  EditPen,
+  HomeFilled,
+  RefreshRight,
+  Setting,
+} from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ArrowLeft } from '@element-plus/icons-vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getErrorMessage } from '../api/errors'
 import { createResumeOptimizationJob, getAiJob, getResume, retryAiJob } from '../api/resume'
 import type { AiJob, AiJobStatus, ResumeDetail, ResumeOptimization } from '../api/types'
-import { parseResumeProfile } from '../utils/resume'
+import EvidenceMappingTable from '../components/analysis/EvidenceMappingTable.vue'
+import RequirementSidebar from '../components/analysis/RequirementSidebar.vue'
+import RequirementStatusTag from '../components/analysis/RequirementStatusTag.vue'
 import { ROUTE_NAMES } from '../router'
+import { buildAnalysisWorkspace } from '../utils/analysis-view-model'
+import { parseResumeProfile } from '../utils/resume'
 
 const MAX_JOB_DESCRIPTION_LENGTH = 20_000
 const TERMINAL = new Set<AiJobStatus>(['SUCCEEDED', 'FAILED', 'CANCELLED'])
-const route = useRoute(); const router = useRouter()
-const resume = ref<ResumeDetail | null>(null); const result = ref<ResumeOptimization | null>(null); const job = ref<AiJob | null>(null)
-const loading = ref(false); const running = ref(false); const error = ref(''); const jd = ref('')
-let aborter: AbortController | undefined; let loadAborter: AbortController | undefined; let timer: ReturnType<typeof setTimeout> | undefined; let attempts = 0; let disposed = false
-const id = computed(() => Number(route.params.id)); const validId = computed(() => Number.isSafeInteger(id.value) && id.value > 0)
-const canOptimize = computed(() => resume.value?.status === 'PARSED' && Boolean(parseResumeProfile(resume.value.parsedProfile)))
-const alertTitle = computed(() => job.value?.status === 'FAILED' ? (job.value.errorMessage || '匹配分析失败，请重试') : job.value?.status === 'CANCELLED' ? '匹配分析已取消' : '正在分析简历与岗位的匹配情况，请稍候')
-function stop() { if (timer) clearTimeout(timer); timer = undefined; aborter?.abort(); aborter = undefined }
-async function load() { stop(); result.value = null; job.value = null; if (!validId.value) { error.value = '简历编号无效，请从简历列表重新进入。'; return }; loadAborter?.abort(); const c = new AbortController(); loadAborter = c; loading.value = true; error.value = ''; try { resume.value = await getResume(id.value, { signal: c.signal }) } catch (e) { if (!c.signal.aborted) error.value = getErrorMessage(e, '简历详情加载失败，请稍后重试') } finally { if (loadAborter === c) { loadAborter = undefined; loading.value = false } } }
-function back() { void router.push(validId.value ? { name: ROUTE_NAMES.RESUME_DETAIL, params: { id: id.value } } : { name: ROUTE_NAMES.RESUMES }) }
-async function handle(next: AiJob, c: AbortController) { job.value = next; if (c.signal.aborted || disposed) return; if (next.status === 'SUCCEEDED' && next.result) { result.value = next.result; running.value = false; aborter = undefined; ElMessage.success('岗位匹配分析完成'); return }; if (TERMINAL.has(next.status)) { running.value = false; aborter = undefined; if (next.status === 'SUCCEEDED') ElMessage.error('任务已完成，但结果内容无效'); return }; if (attempts >= 100) { running.value = false; ElMessage.warning('任务仍在处理中，可稍后重新打开该页面查看结果'); return }; timer = setTimeout(() => void poll(next.id, c), 1200) }
-async function poll(jobId: number, c: AbortController) { timer = undefined; attempts++; try { await handle(await getAiJob(jobId, { signal: c.signal }), c) } catch (e) { if (!c.signal.aborted) { running.value = false; ElMessage.error(getErrorMessage(e, '任务状态查询失败')) } } }
-async function optimize() { if (!canOptimize.value || !resume.value) return ElMessage.warning('请等待简历解析完成后再进行 JD 优化'); const text = jd.value.trim(); if (!text) return ElMessage.warning('请输入岗位 JD'); if (text.length > MAX_JOB_DESCRIPTION_LENGTH) return ElMessage.warning('岗位 JD 不能超过 20000 个字符'); stop(); const c = new AbortController(); aborter = c; running.value = true; result.value = null; attempts = 0; try { const next = await createResumeOptimizationJob(resume.value.id, { jobDescription: text }, { signal: c.signal }); await router.replace({ name: ROUTE_NAMES.RESUME_OPTIMIZE, params: { id: resume.value.id }, query: { ...route.query, aiJobId: String(next.id) } }); await handle(next, c) } catch (e) { if (!c.signal.aborted) { running.value = false; ElMessage.error(getErrorMessage(e, '优化失败，请稍后重试')) } } }
-async function retry() { if (!job.value || job.value.status !== 'FAILED') return; const c = new AbortController(); aborter = c; running.value = true; attempts = 0; try { await handle(await retryAiJob(job.value.id, { signal: c.signal }), c) } catch (e) { running.value = false; ElMessage.error(getErrorMessage(e, '任务重试失败')) } }
-async function restore() { const jobId = Number(route.query.aiJobId); if (!validId.value || !Number.isSafeInteger(jobId) || jobId <= 0) return; const c = new AbortController(); aborter = c; running.value = true; try { const next = await getAiJob(jobId, { signal: c.signal }); if (next.resumeId !== id.value) throw new Error('AI Job 与当前简历不一致'); await handle(next, c) } catch (e) { if (!c.signal.aborted) { running.value = false; ElMessage.warning(getErrorMessage(e, '历史优化任务恢复失败，请重新发起')) } } }
-watch(() => route.params.id, () => void load()); onMounted(() => { void load(); void restore() }); onBeforeUnmount(() => { disposed = true; loadAborter?.abort(); stop() })
+const route = useRoute()
+const router = useRouter()
+const resume = ref<ResumeDetail | null>(null)
+const result = ref<ResumeOptimization | null>(null)
+const job = ref<AiJob | null>(null)
+const loading = ref(false)
+const running = ref(false)
+const error = ref('')
+const jd = ref('')
+const selectedId = ref('')
+const expandedCriterionId = ref<string | null>(null)
+let aborter: AbortController | undefined
+let loadAborter: AbortController | undefined
+let timer: ReturnType<typeof setTimeout> | undefined
+let attempts = 0
+let disposed = false
+
+const id = computed(() => Number(route.params.id))
+const validId = computed(() => Number.isSafeInteger(id.value) && id.value > 0)
+const canOptimize = computed(
+  () =>
+    resume.value?.status === 'PARSED' && Boolean(parseResumeProfile(resume.value.parsedProfile)),
+)
+const workspace = computed(() => (result.value ? buildAnalysisWorkspace(result.value) : null))
+const selectedRequirement = computed(() => {
+  const items = workspace.value?.requirements ?? []
+  return items.find((item) => item.requirementId === selectedId.value) ?? items[0] ?? null
+})
+const alertTitle = computed(() => {
+  if (!job.value) return '正在创建分析任务'
+  if (job.value.status === 'FAILED') return job.value.errorMessage || '分析任务执行失败'
+  if (job.value.status === 'PENDING') return '任务已进入队列，正在等待执行'
+  return '正在拆解 JD 并核对简历证据'
+})
+const targetRole = computed(() => {
+  const firstLine = jd.value
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .find(Boolean)
+  if (!firstLine) return result.value ? '岗位匹配分析' : '待输入目标岗位'
+  return firstLine.length > 32 ? `${firstLine.slice(0, 32)}…` : firstLine
+})
+const analysisState = computed(() => {
+  if (result.value) return '分析完成'
+  if (running.value) return job.value?.status === 'PENDING' ? '排队中' : '分析中'
+  return '等待分析'
+})
+
+function stop() {
+  if (timer) clearTimeout(timer)
+  timer = undefined
+  aborter?.abort()
+  aborter = undefined
+}
+
+async function load() {
+  stop()
+  result.value = null
+  job.value = null
+  if (!validId.value) {
+    error.value = '简历编号无效，请从简历列表重新进入。'
+    resume.value = null
+    return
+  }
+  loadAborter?.abort()
+  const controller = new AbortController()
+  loadAborter = controller
+  loading.value = true
+  error.value = ''
+  try {
+    resume.value = await getResume(id.value, { signal: controller.signal })
+  } catch (reason) {
+    if (!controller.signal.aborted)
+      error.value = getErrorMessage(reason, '简历详情加载失败，请稍后重试')
+  } finally {
+    if (loadAborter === controller) {
+      loadAborter = undefined
+      loading.value = false
+    }
+  }
+}
+
+function back() {
+  void router.push(
+    validId.value
+      ? { name: ROUTE_NAMES.RESUME_DETAIL, params: { id: id.value } }
+      : { name: ROUTE_NAMES.RESUMES },
+  )
+}
+
+function goHome() {
+  void router.push({ name: ROUTE_NAMES.HOME })
+}
+
+function resetAnalysis() {
+  stop()
+  result.value = null
+  job.value = null
+  running.value = false
+  expandedCriterionId.value = null
+  void router.replace({ name: ROUTE_NAMES.RESUME_OPTIMIZE, params: { id: id.value } })
+}
+
+function focusAnalysisResult() {
+  if (!workspace.value) return
+  const preferred =
+    workspace.value.requirements.find((item) => item.status !== 'MATCHED') ??
+    workspace.value.requirements[0]
+  if (preferred) selectRequirement(preferred.requirementId)
+}
+
+function focusSuggestions() {
+  if (!workspace.value) return
+  const preferred =
+    workspace.value.requirements.find((item) => item.status !== 'MATCHED') ??
+    workspace.value.requirements[0]
+  if (!preferred) return
+  selectRequirement(preferred.requirementId)
+  expandedCriterionId.value = preferred.criteria[0]?.criterionId ?? null
+}
+
+function confirmChanges() {
+  ElMessage.success('本轮分析结果已确认')
+}
+
+async function handle(next: AiJob, controller: AbortController) {
+  job.value = next
+  if (controller.signal.aborted || disposed) return
+  if (next.status === 'SUCCEEDED' && next.result) {
+    result.value = next.result
+    running.value = false
+    aborter = undefined
+    ElMessage.success('岗位匹配分析完成')
+    return
+  }
+  if (TERMINAL.has(next.status)) {
+    running.value = false
+    aborter = undefined
+    if (next.status === 'SUCCEEDED') ElMessage.error('任务已完成，但结果内容无效')
+    return
+  }
+  if (attempts >= 100) {
+    running.value = false
+    ElMessage.warning('任务仍在处理中，可稍后重新打开该页面查看结果')
+    return
+  }
+  timer = setTimeout(() => void poll(next.id, controller), 1_200)
+}
+
+async function poll(jobId: number, controller: AbortController) {
+  timer = undefined
+  attempts += 1
+  try {
+    await handle(await getAiJob(jobId, { signal: controller.signal }), controller)
+  } catch (reason) {
+    if (!controller.signal.aborted) {
+      running.value = false
+      ElMessage.error(getErrorMessage(reason, '任务状态查询失败'))
+    }
+  }
+}
+
+async function optimize() {
+  if (!canOptimize.value || !resume.value)
+    return ElMessage.warning('请等待简历解析完成后再进行 JD 优化')
+  const text = jd.value.trim()
+  if (!text) return ElMessage.warning('请输入岗位 JD')
+  if (text.length > MAX_JOB_DESCRIPTION_LENGTH)
+    return ElMessage.warning('岗位 JD 不能超过 20000 个字符')
+  stop()
+  const controller = new AbortController()
+  aborter = controller
+  running.value = true
+  result.value = null
+  attempts = 0
+  try {
+    const next = await createResumeOptimizationJob(
+      resume.value.id,
+      { jobDescription: text },
+      { signal: controller.signal },
+    )
+    await router.replace({
+      name: ROUTE_NAMES.RESUME_OPTIMIZE,
+      params: { id: resume.value.id },
+      query: { ...route.query, aiJobId: String(next.id) },
+    })
+    await handle(next, controller)
+  } catch (reason) {
+    if (!controller.signal.aborted) {
+      running.value = false
+      ElMessage.error(getErrorMessage(reason, '优化失败，请稍后重试'))
+    }
+  }
+}
+
+async function retry() {
+  if (!job.value || job.value.status !== 'FAILED') return
+  const controller = new AbortController()
+  aborter = controller
+  running.value = true
+  attempts = 0
+  try {
+    await handle(await retryAiJob(job.value.id, { signal: controller.signal }), controller)
+  } catch (reason) {
+    running.value = false
+    ElMessage.error(getErrorMessage(reason, '任务重试失败'))
+  }
+}
+
+async function restore() {
+  const jobId = Number(route.query.aiJobId)
+  if (!validId.value || !Number.isSafeInteger(jobId) || jobId <= 0) return
+  const controller = new AbortController()
+  aborter = controller
+  running.value = true
+  try {
+    const next = await getAiJob(jobId, { signal: controller.signal })
+    if (next.resumeId !== id.value) throw new Error('AI Job 与当前简历不一致')
+    await handle(next, controller)
+  } catch (reason) {
+    if (!controller.signal.aborted) {
+      running.value = false
+      ElMessage.warning(getErrorMessage(reason, '历史优化任务恢复失败，请重新发起'))
+    }
+  }
+}
+
+function selectRequirement(requirementId: string) {
+  selectedId.value = requirementId
+  expandedCriterionId.value = null
+}
+
+function toggleSource(criterionId: string) {
+  expandedCriterionId.value = expandedCriterionId.value === criterionId ? null : criterionId
+}
+
+watch(
+  workspace,
+  (value) => {
+    const preferred =
+      value?.requirements.find((item) => item.status !== 'MATCHED') ?? value?.requirements[0]
+    selectedId.value = preferred?.requirementId ?? ''
+    expandedCriterionId.value = null
+  },
+  { immediate: true },
+)
+watch(
+  () => route.params.id,
+  () => void load(),
+)
+onMounted(() => {
+  void load()
+  void restore()
+})
+onBeforeUnmount(() => {
+  disposed = true
+  loadAborter?.abort()
+  stop()
+})
 </script>
-<template><section class="page-wrap"><header class="page-heading detail-heading"><div><el-button :icon="ArrowLeft" text @click="back">返回解析详情</el-button><span class="eyebrow">JOB MATCHING</span><h1>简历与 JD 匹配分析</h1><p class="muted">结合简历内容、岗位要求与知识库，生成匹配评分和可执行建议。</p></div></header><el-alert v-if="error" :title="error" type="error" show-icon :closable="false" class="detail-alert"/><el-skeleton v-else-if="loading" :rows="7" animated/><template v-else-if="resume"><el-alert v-if="!canOptimize" title="当前简历尚不能进行 JD 优化" type="warning" :closable="false" show-icon class="detail-alert"/><template v-else><section class="content-card compact-card optimization-input-card"><div class="card-title-row"><div><span class="muted">当前简历</span><h2>{{ resume.originalFilename }}</h2><p class="muted">填写目标岗位 JD，生成匹配评分、技能差距和表达建议。</p></div><el-button type="primary" :loading="running" @click="optimize">开始匹配分析</el-button></div><el-input v-model="jd" type="textarea" :rows="8" :maxlength="MAX_JOB_DESCRIPTION_LENGTH" show-word-limit placeholder="粘贴目标岗位 JD"/><el-alert v-if="job && !result" :title="alertTitle" :type="job.status === 'FAILED' ? 'error' : 'info'" :closable="false" show-icon class="detail-alert"><template #default><el-button v-if="job.status === 'FAILED'" type="primary" plain size="small" @click="retry">重新执行</el-button></template></el-alert></section><section v-if="result" class="content-card compact-card optimization-result-card"><span class="eyebrow">ANALYSIS RESULT</span><h2>简历匹配分析结果</h2><el-alert v-if="result.source === 'LOCAL_DEMO'" title="模型服务当前不可用，已返回本地规则分析结果" type="warning" :closable="false" show-icon class="detail-alert"/><div class="optimization-grid"><div class="score-ring"><strong>{{ result.score }}</strong><span>岗位匹配分</span></div><div><h3>优化后的职业摘要</h3><p>{{ result.optimizedSummary }}</p><div v-if="result.rewrittenHighlights.length" class="result-highlights"><h3>建议采用的亮点表达</h3><ul><li v-for="item in result.rewrittenHighlights" :key="item">{{ item }}</li></ul></div><div class="match-row"><div><b>已匹配</b><div class="tag-cloud"><el-tag v-for="item in result.matchedSkills" :key="item" type="success">{{ item }}</el-tag></div></div><div><b>待补强</b><div class="tag-cloud"><el-tag v-for="item in result.missingSkills" :key="item" type="warning">{{ item }}</el-tag></div></div></div></div><div class="suggestion-list"><h3>可执行建议</h3><ol><li v-for="item in result.suggestions" :key="item">{{ item }}</li></ol></div></div></section></template></template></section></template>
+
+<template>
+  <section class="analysis-shell">
+    <aside class="analysis-rail" aria-label="岗位分析导航">
+      <button class="analysis-rail__brand" aria-label="返回简历列表" @click="back">CP</button>
+      <nav>
+        <button type="button" @click="goHome">
+          <el-icon><HomeFilled /></el-icon><span>总览</span>
+        </button>
+        <button type="button" class="is-active">
+          <el-icon><Document /></el-icon><span>职位要求</span>
+        </button>
+        <button type="button" :disabled="!result" @click="focusAnalysisResult">
+          <el-icon><DataAnalysis /></el-icon><span>分析结果</span>
+        </button>
+        <button type="button" :disabled="!result" @click="focusSuggestions">
+          <el-icon><EditPen /></el-icon><span>修改建议</span>
+        </button>
+      </nav>
+      <button type="button" class="analysis-rail__settings" disabled>
+        <el-icon><Setting /></el-icon><span>设置</span>
+      </button>
+    </aside>
+
+    <div class="analysis-stage">
+      <header class="analysis-topbar">
+        <div class="analysis-topbar__file">
+          <b>CareerPilot</b>
+          <span>{{ resume?.originalFilename || '正在读取简历…' }}</span>
+          <span>目标岗位：{{ targetRole }}</span>
+          <span :class="['analysis-state', { 'is-complete': result }]">
+            <el-icon v-if="result"><CircleCheckFilled /></el-icon>{{ analysisState }}
+          </span>
+        </div>
+        <div class="analysis-topbar__actions">
+          <span v-if="result" class="analysis-score">匹配分 {{ result.score }}</span>
+          <el-button v-if="result" :icon="RefreshRight" plain @click="resetAnalysis"
+            >重新分析</el-button
+          >
+          <el-button
+            v-if="!result && canOptimize"
+            type="primary"
+            :loading="running"
+            @click="optimize"
+            >开始匹配分析</el-button
+          >
+          <el-button v-else-if="result" type="primary" @click="confirmChanges"
+            >确认本轮修改</el-button
+          >
+        </div>
+      </header>
+
+      <div v-if="error" class="analysis-state-panel">
+        <el-alert :title="error" type="error" show-icon :closable="false" />
+        <el-button :icon="ArrowLeft" @click="back">返回解析详情</el-button>
+      </div>
+      <div v-else-if="loading" class="analysis-state-panel">
+        <el-skeleton :rows="8" animated />
+      </div>
+
+      <template v-else-if="resume">
+        <div v-if="!canOptimize" class="analysis-state-panel">
+          <el-alert title="当前简历尚不能进行 JD 分析" type="warning" :closable="false" show-icon />
+          <el-button :icon="ArrowLeft" @click="back">返回解析详情</el-button>
+        </div>
+
+        <main v-else-if="!result" class="analysis-input-view">
+          <section class="analysis-input-intro">
+            <span class="eyebrow">JOB EVIDENCE REVIEW</span>
+            <h1>录入目标职位要求</h1>
+            <p>粘贴完整 JD。系统会拆解要求、检索技术知识，并逐项核对简历中的真实证据。</p>
+            <dl>
+              <div>
+                <dt>当前简历</dt>
+                <dd>{{ resume.originalFilename }}</dd>
+              </div>
+              <div>
+                <dt>分析方式</dt>
+                <dd>要求拆解 · RAG 辅助 · 原文校验</dd>
+              </div>
+              <div>
+                <dt>证据原则</dt>
+                <dd>知识库只解释技术，候选人能力只认简历原文</dd>
+              </div>
+            </dl>
+            <el-button :icon="ArrowLeft" text @click="back">返回解析详情</el-button>
+          </section>
+          <section class="analysis-input-card">
+            <div class="analysis-input-card__heading">
+              <div>
+                <span>职位要求</span>
+                <h2>目标岗位 JD</h2>
+              </div>
+              <span>{{ jd.trim().length }} / {{ MAX_JOB_DESCRIPTION_LENGTH }}</span>
+            </div>
+            <el-input
+              v-model="jd"
+              type="textarea"
+              :rows="18"
+              :maxlength="MAX_JOB_DESCRIPTION_LENGTH"
+              resize="none"
+              placeholder="请粘贴岗位职责、技术要求、加分项等完整内容…"
+            />
+            <div class="analysis-input-card__footer">
+              <p>输入内容只用于本次岗位匹配分析；完成后将在同一工作台展示证据差异。</p>
+            </div>
+            <el-alert
+              v-if="job && !result"
+              :title="alertTitle"
+              :type="job.status === 'FAILED' ? 'error' : 'info'"
+              :closable="false"
+              show-icon
+            >
+              <template #default>
+                <el-button
+                  v-if="job.status === 'FAILED'"
+                  type="primary"
+                  plain
+                  size="small"
+                  @click="retry"
+                  >重新执行</el-button
+                >
+              </template>
+            </el-alert>
+          </section>
+        </main>
+
+        <template v-else-if="workspace && selectedRequirement">
+          <el-alert
+            v-if="result.source === 'LOCAL_DEMO'"
+            title="模型服务暂时不可用：当前仅展示基础规则分析，不代表完整证据判断"
+            type="warning"
+            :closable="false"
+            show-icon
+            class="workspace-alert"
+          />
+
+          <div class="analysis-workspace">
+            <RequirementSidebar
+              :requirements="workspace.requirements"
+              :selected-id="selectedRequirement.requirementId"
+              @select="selectRequirement"
+            />
+            <main class="requirement-workspace">
+              <header class="requirement-header">
+                <div>
+                  <div class="requirement-header__title">
+                    <h1>{{ selectedRequirement.requirementText }}</h1>
+                    <RequirementStatusTag :status="selectedRequirement.status" />
+                  </div>
+                  <p>{{ selectedRequirement.reason }}</p>
+                </div>
+                <dl>
+                  <div>
+                    <dt>声明程度</dt>
+                    <dd>{{ selectedRequirement.declaredLevel }}</dd>
+                  </div>
+                  <div>
+                    <dt>证据数量</dt>
+                    <dd>
+                      {{ selectedRequirement.criteria.flatMap((item) => item.evidenceIds).length }}
+                    </dd>
+                  </div>
+                </dl>
+              </header>
+              <EvidenceMappingTable
+                :requirement="selectedRequirement"
+                :evidence-by-id="workspace.evidenceById"
+                :expanded-criterion-id="expandedCriterionId"
+                @toggle-source="toggleSource"
+              />
+            </main>
+          </div>
+        </template>
+      </template>
+    </div>
+  </section>
+</template>

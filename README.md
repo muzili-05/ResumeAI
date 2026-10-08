@@ -13,16 +13,45 @@
 
 ## 本地启动
 
+后端由业务服务 `career-service`（8080）和 AI 服务 `career-ai-service`（8081）组成，两者都必须配置同一个至少 32 位的 `AI_INTERNAL_TOKEN`，缺少时启动即失败。推荐用受控脚本一起启动、检查和停止：
+
 ```powershell
 docker compose up -d
-Set-Location backend; mvn spring-boot:run
-Set-Location ../frontend; npm install; npm run dev
+.\scripts\run-two-service-local.ps1 -Action Start -InternalToken "请替换为至少32位随机值"
+.\scripts\run-two-service-local.ps1 -Action Status
+Set-Location frontend; npm install; npm run dev
+# 结束时：
+.\scripts\run-two-service-local.ps1 -Action Stop
 ```
 
-服务依赖、环境变量和生产部署见 [部署文档](docs/production-deployment.md)。首次启动由 Flyway 自动迁移数据库。
+脚本默认让 AI 服务使用 `local-demo` 模型并关闭 RAG。需要真实 DeepSeek 或 RAG 时，手动启动两个制品（从 `backend` 目录执行，以便读取项目根目录 `.env`）：
+
+```powershell
+Set-Location backend
+mvn -DskipTests package
+$env:AI_INTERNAL_TOKEN = "请替换为至少32位随机值"
+java -jar career-ai-service-app/target/career-ai-service-app-0.0.1-SNAPSHOT.jar
+# 另开终端，沿用相同令牌：
+$env:AI_SERVICE_BASE_URL = "http://localhost:8081"
+java -jar career-service-app/target/career-service-app-0.0.1-SNAPSHOT.jar
+```
+
+服务依赖、环境变量和生产部署见 [部署文档](docs/production-deployment.md)。首次启动由 Flyway 自动迁移数据库。模块划分见[两服务阶段二完善方案](docs/microservices-phase2-plan.md)。
+
+## 本地开发 MCP
+
+项目已内置只读开发 MCP，配置文件为 `.mcp.json`，用于让 Claude Code 读取项目代码、查看 Docker 状态和检索本地日志。首次使用先构建 MCP：
+
+```powershell
+Set-Location tools\resumeai-dev-mcp
+.\build.ps1
+```
+
+重新打开 Claude Code 后即可加载 `resumeai-dev`。MCP 默认只访问当前项目目录，不执行任意 Shell 或任意 SQL；数据库工具需要额外通过环境变量提供测试库连接信息。
 
 ## 文档入口
 
+- [RAG 切片、知识库导入与验证方案](docs/rag-design-and-usage.md)
 - [业务逻辑](docs/business-logic.md)
 - [接口文档](docs/api-reference.md)
 - [项目讲解与面试准备](docs/resumeai-project-guide.md)

@@ -2,7 +2,7 @@
 
 [CmdletBinding()]
 param(
-    [string]$JarPath = "$PSScriptRoot\..\backend\target\resumeai-app-0.0.1-SNAPSHOT.jar",
+    [string]$JarPath = "$PSScriptRoot\..\backend\career-service-app\target\career-service-app-0.0.1-SNAPSHOT.jar",
     [int]$InstanceAPort = 18083,
     [int]$InstanceBPort = 18084,
     [int]$DifferentKeyPort = 18085,
@@ -12,6 +12,8 @@ param(
 $ErrorActionPreference = "Stop"
 $backendPath = (Resolve-Path "$PSScriptRoot\..\backend").Path
 $logPath = "$PSScriptRoot\..\tmp\jwt-stability-smoke"
+# 本脚本不调用 AI；业务服务启动要求内部令牌，使用一次性随机值。
+$aiToken = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 $instanceA = $null
 $instanceB = $null
 $restartedA = $null
@@ -85,7 +87,7 @@ function Start-TestInstance {
             "--management.health.rabbit.enabled=false",
             "--outbox.dispatch-delay-ms=60000",
             "--ai.jobs.dispatch-delay-ms=60000"
-        ) -Environment @{ JWT_SECRET = $Secret } `
+        ) -Environment @{ JWT_SECRET = $Secret; AI_INTERNAL_TOKEN = $aiToken } `
             -WorkingDirectory $backendPath `
             -RedirectStandardOutput "$logPath\$Name-$Stamp.out.log" `
             -RedirectStandardError "$logPath\$Name-$Stamp.err.log" `

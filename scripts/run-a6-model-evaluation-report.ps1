@@ -61,6 +61,7 @@ try {
     }
     $arguments = @(
         "-q",
+        "-pl", "ai-core", "-am",
         "test-compile",
         "exec:java",
         "-Dexec.classpathScope=test",

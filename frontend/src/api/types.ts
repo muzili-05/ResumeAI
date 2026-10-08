@@ -70,6 +70,40 @@ export interface ResumeOptimization {
   rewrittenHighlights: string[]
   suggestions: string[]
   source: string
+  requirementAnalyses?: RequirementAnalysis[]
+  evidence?: EvidenceReference[]
+}
+
+export type RequirementPriority = 'MUST' | 'IMPORTANT' | 'BONUS'
+export type RequirementMatchStatus = 'MATCHED' | 'PARTIAL' | 'UNKNOWN'
+
+export interface RequirementCriterion {
+  criterionId: string
+  criterionText: string
+  status: RequirementMatchStatus
+  evidenceIds: string[]
+  closestSourceText: string
+  matchedTerms: string[]
+  missingTerms: string[]
+  reason: string
+}
+
+export interface RequirementAnalysis {
+  requirementId: string
+  requirementText: string
+  priority: RequirementPriority
+  status: RequirementMatchStatus
+  declaredLevel: string
+  reason: string
+  criteria: RequirementCriterion[]
+}
+
+export interface EvidenceReference {
+  evidenceId: string
+  sectionName: string
+  sourceText: string
+  sourceStart: number
+  sourceEnd: number
 }
 
 export interface ResumeListQuery {
@@ -385,22 +419,4 @@ export interface StartInterviewRequest {
 
 export interface SubmitAnswerRequest {
   answer: string
-}
-
-export interface InterviewRecord {
-  id: number
-  resumeId: number | null
-  question: string
-  answer: string | null
-  score: number | null
-  feedback: string | null
-  createTime: string
-}
-
-export interface CreateInterviewRecordRequest {
-  resumeId?: number
-  question: string
-  answer?: string
-  score?: number
-  feedback?: string
 }

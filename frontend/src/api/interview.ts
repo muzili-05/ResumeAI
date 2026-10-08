@@ -1,7 +1,5 @@
 import { apiRequest } from './http'
 import type {
-  CreateInterviewRecordRequest,
-  InterviewRecord,
   InterviewSession,
   RequestOptions,
   StartInterviewRequest,
@@ -44,15 +42,4 @@ export function finishInterview(
   options: RequestOptions = {},
 ): Promise<InterviewSession> {
   return apiRequest({ method: 'POST', url: `/interviews/sessions/${id}/finish`, ...options })
-}
-
-export function listInterviewRecords(options: RequestOptions = {}): Promise<InterviewRecord[]> {
-  return apiRequest({ method: 'GET', url: '/interviews', ...options })
-}
-
-export function createInterviewRecord(
-  request: CreateInterviewRecordRequest,
-  options: RequestOptions = {},
-): Promise<InterviewRecord> {
-  return apiRequest({ method: 'POST', url: '/interviews', data: request, ...options })
 }

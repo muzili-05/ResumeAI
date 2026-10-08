@@ -2,8 +2,10 @@
 
 [CmdletBinding()]
 param(
-    [string]$JarPath = "$PSScriptRoot\..\backend\target\resumeai-app-0.0.1-SNAPSHOT.jar",
+    [string]$JarPath = "$PSScriptRoot\..\backend\career-service-app\target\career-service-app-0.0.1-SNAPSHOT.jar",
+    [string]$AiJarPath = "$PSScriptRoot\..\backend\career-ai-service-app\target\career-ai-service-app-0.0.1-SNAPSHOT.jar",
     [string]$PdfPath = "",
+    [int]$AiPort = 18089,
     [int]$BadAppPort = 18081,
     [int]$GoodAppPort = 18082,
     [int]$UnavailableRabbitPort = 5679,
@@ -13,11 +15,21 @@ param(
 $ErrorActionPreference = "Stop"
 $backendPath = (Resolve-Path "$PSScriptRoot\..\backend").Path
 $logPath = "$PSScriptRoot\..\tmp\outbox-smoke"
+$aiProcess = $null
 $badProcess = $null
 $goodProcess = $null
 $jwtSecret = [Convert]::ToBase64String(
     [Security.Cryptography.RandomNumberGenerator]::GetBytes(32)
 )
+# 业务服务只通过内部 HTTP 调用 AI；本轮使用一次性内部令牌，不复用任何环境中的令牌。
+$aiToken = [Convert]::ToBase64String(
+    [Security.Cryptography.RandomNumberGenerator]::GetBytes(32)
+)
+$businessEnvironment = @{
+    JWT_SECRET = $jwtSecret
+    AI_INTERNAL_TOKEN = $aiToken
+    AI_SERVICE_BASE_URL = "http://127.0.0.1:$AiPort"
+}
 
 function Assert-True {
     param([bool]$Condition, [string]$Message)
@@ -82,13 +94,16 @@ if (-not $PdfPath) {
     $PdfPath = Get-ChildItem "$PSScriptRoot\..\data\resumes" -Filter *.pdf |
         Select-Object -First 1 -ExpandProperty FullName
 }
-if (-not (Test-Path -LiteralPath $JarPath)) {
-    throw "找不到后端 JAR，请先执行 mvn.cmd package：$JarPath"
+foreach ($jar in $JarPath, $AiJarPath) {
+    if (-not (Test-Path -LiteralPath $jar)) {
+        throw "找不到后端 JAR，请先在 backend 目录执行 mvn.cmd -DskipTests package：$jar"
+    }
 }
 if (-not $PdfPath -or -not (Test-Path -LiteralPath $PdfPath)) {
     throw "找不到验收用 PDF，请通过 -PdfPath 指定文件"
 }
 
+Assert-PortFree $AiPort
 Assert-PortFree $BadAppPort
 Assert-PortFree $GoodAppPort
 Assert-PortFree $UnavailableRabbitPort
@@ -97,6 +112,17 @@ New-Item -ItemType Directory -Force -Path $logPath | Out-Null
 $stamp = Get-Date -Format "yyyyMMddHHmmss"
 
 try {
+    $aiProcess = Start-Process java -ArgumentList @(
+        "-jar", $AiJarPath,
+        "--server.port=$AiPort"
+    ) -Environment @{ AI_INTERNAL_TOKEN = $aiToken } `
+        -WorkingDirectory $backendPath `
+        -RedirectStandardOutput "$logPath\ai-$stamp.out.log" `
+        -RedirectStandardError "$logPath\ai-$stamp.err.log" `
+        -WindowStyle Hidden -PassThru
+    Wait-Healthy $AiPort
+    Assert-True $true "临时 AI 服务已启动"
+
     $badProcess = Start-Process java -ArgumentList @(
         "-jar", $JarPath,
         "--server.port=$BadAppPort",
@@ -105,7 +131,7 @@ try {
         "--outbox.dispatch-delay-ms=500",
         "--outbox.initial-backoff-ms=500",
         "--outbox.max-backoff-ms=1000"
-    ) -Environment @{ JWT_SECRET = $jwtSecret } `
+    ) -Environment $businessEnvironment `
         -WorkingDirectory $backendPath `
         -RedirectStandardOutput "$logPath\bad-$stamp.out.log" `
         -RedirectStandardError "$logPath\bad-$stamp.err.log" `
@@ -150,7 +176,7 @@ try {
         "--outbox.dispatch-delay-ms=500",
         "--outbox.initial-backoff-ms=500",
         "--outbox.max-backoff-ms=1000"
-    ) -Environment @{ JWT_SECRET = $jwtSecret } `
+    ) -Environment $businessEnvironment `
         -WorkingDirectory $backendPath `
         -RedirectStandardOutput "$logPath\good-$stamp.out.log" `
         -RedirectStandardError "$logPath\good-$stamp.err.log" `
@@ -186,4 +212,5 @@ try {
 } finally {
     Stop-TestProcess $badProcess
     Stop-TestProcess $goodProcess
+    Stop-TestProcess $aiProcess
 }

@@ -7,3 +7,16 @@ scrape_configs:
     metrics_path: /actuator/prometheus
     static_configs:
       - targets: ["backend:8080"]
+
+  - job_name: resumeai-ai-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["ai-service:8081"]
+
+  # Worker 可能有多个副本，按 Docker DNS 返回的全部 A 记录逐个抓取。
+  - job_name: resumeai-resume-worker
+    metrics_path: /actuator/prometheus
+    dns_sd_configs:
+      - names: ["resume-worker"]
+        type: A
+        port: 8080

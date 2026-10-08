@@ -10,7 +10,7 @@ Write-Host "Backend: $resolvedBackend"
 
 Push-Location $resolvedBackend
 try {
-    mvn.cmd "-Dtest=DeepSeekClientTest,ModelEvaluationRunnerTest,AiCareerServiceTest,DefaultModelGatewayTest,ModelGatewayUsageTest" test
+    mvn.cmd -pl ai-core -am "-Dtest=DeepSeekClientTest,ModelEvaluationRunnerTest,AiCareerServiceTest,DefaultModelGatewayTest,ModelGatewayUsageTest" "-Dsurefire.failIfNoSpecifiedTests=false" test
 }
 finally {
     Pop-Location
