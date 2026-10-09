@@ -53,6 +53,7 @@ Set-Location tools\resumeai-dev-mcp
 
 ## 文档入口
 
+- [Agent 学习路线（项目实现与业界资料对照）](docs/agent-learning-roadmap.md)
 - [RAG 切片、知识库导入与验证方案](docs/rag-design-and-usage.md)
 - [业务逻辑](docs/business-logic.md)
 - [接口文档](docs/api-reference.md)
