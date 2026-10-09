@@ -36,6 +36,8 @@ public enum ErrorCode {
     RATE_LIMIT_BACKEND_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "服务暂时繁忙，请稍后重试"),
     /** 外部服务或内部能力调用失败。 */
     UPSTREAM_SERVICE_ERROR(HttpStatus.BAD_GATEWAY, "上游服务暂时不可用"),
+    /** 业务服务对 AI 服务的并发调用已达上限，快速失败以保护业务线程。 */
+    AI_SERVICE_BUSY(HttpStatus.SERVICE_UNAVAILABLE, "AI 服务繁忙，请稍后重试"),
     /** 未预期的服务器内部错误。 */
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "服务器内部错误");
 

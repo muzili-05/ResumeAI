@@ -10,6 +10,7 @@ import com.resumeai.observability.ResumeAiMetrics;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,6 +25,9 @@ import org.springframework.validation.annotation.Validated;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.RejectedExecutionException;
 
 /**
  * MockInterviewController 提供对应业务的 HTTP 接口并封装统一响应。
@@ -34,15 +38,21 @@ import java.util.concurrent.CompletableFuture;
 public class MockInterviewController {
     private final MockInterviewService mockInterviewService;
     private final ResumeAiMetrics metrics;
+    private final Executor answerExecutor;
 
     public MockInterviewController(MockInterviewService mockInterviewService) {
-        this(mockInterviewService, null);
+        this(mockInterviewService, null, ForkJoinPool.commonPool());
     }
 
     @Autowired
-    public MockInterviewController(MockInterviewService mockInterviewService, ResumeAiMetrics metrics) {
+    public MockInterviewController(
+            MockInterviewService mockInterviewService,
+            ResumeAiMetrics metrics,
+            @Qualifier("interviewAnswerExecutor") Executor answerExecutor
+    ) {
         this.mockInterviewService = mockInterviewService;
         this.metrics = metrics;
+        this.answerExecutor = answerExecutor;
     }
 
     /**
@@ -91,8 +101,8 @@ public class MockInterviewController {
     ) {
         SseEmitter emitter = new SseEmitter(60_000L);
         if (metrics != null) metrics.sseRequest("accepted");
-        // 回答评估在其他线程执行，需带上当前请求标识。
-        CompletableFuture.runAsync(RequestIdContext.propagate(() -> {
+        // 回答评估在专用有界线程池执行，并带上当前请求标识；线程池已满时返回 busy 事件。
+        Runnable task = RequestIdContext.propagate(() -> {
             try {
                 emitter.send(SseEmitter.event().name("status").data("processing"));
                 InterviewSessionResponse result = mockInterviewService.answer(id, request.answer(), authentication.getName());
@@ -103,7 +113,14 @@ public class MockInterviewController {
                 try { emitter.send(SseEmitter.event().name("error").data("answer_failed")); } catch (Exception ignored) { }
                 emitter.completeWithError(exception);
             }
-        }));
+        });
+        try {
+            CompletableFuture.runAsync(task, answerExecutor);
+        } catch (RejectedExecutionException rejected) {
+            if (metrics != null) metrics.sseRequest("rejected");
+            try { emitter.send(SseEmitter.event().name("error").data("busy")); } catch (Exception ignored) { }
+            emitter.complete();
+        }
         emitter.onTimeout(emitter::complete);
         return emitter;
     }

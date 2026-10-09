@@ -1,11 +1,13 @@
 package com.resumeai.observability;
 
 import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
+import java.util.function.Supplier;
 
 /**
  * ResumeAI 业务指标入口。标签只使用有限枚举或业务类型，禁止写入用户原文和请求内容。
@@ -41,6 +43,28 @@ public class ResumeAiMetrics {
                 .tag("reason", safe(reason))
                 .register(registry)
                 .increment();
+    }
+
+    /** 业务服务调用 AI 服务的结果：success、busy（并发已满）、timeout、failed。 */
+    public void aiClientCall(String endpoint, String result, long latencyMs) {
+        Counter.builder("resumeai.ai.client.calls")
+                .description("career-service calls to career-ai-service")
+                .tag("endpoint", safe(endpoint))
+                .tag("result", safe(result))
+                .register(registry)
+                .increment();
+        Timer.builder("resumeai.ai.client.latency")
+                .description("career-service to career-ai-service latency")
+                .tag("endpoint", safe(endpoint))
+                .register(registry)
+                .record(Duration.ofMillis(Math.max(0, latencyMs)));
+    }
+
+    /** 正在进行中的 AI 服务调用数。 */
+    public void aiClientInFlight(Supplier<Number> inFlight) {
+        Gauge.builder("resumeai.ai.client.inflight", inFlight)
+                .description("In-flight career-service calls to career-ai-service")
+                .register(registry);
     }
 
     public void ragSearch(String result, long latencyMs) {

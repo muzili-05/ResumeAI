@@ -102,6 +102,10 @@ ai:
     internal-token: ${AI_INTERNAL_TOKEN:}
     connect-timeout-ms: ${AI_SERVICE_CONNECT_TIMEOUT_MS:1000}
     request-timeout-ms: ${AI_SERVICE_REQUEST_TIMEOUT_MS:55000}
+    # 知识检索单独的短超时；同时调用 AI 的上限与等待名额时间，超出返回 503 AI_SERVICE_BUSY。
+    search-timeout-ms: ${AI_SERVICE_SEARCH_TIMEOUT_MS:5000}
+    max-concurrent-calls: ${AI_SERVICE_MAX_CONCURRENT_CALLS:16}
+    acquire-timeout-ms: ${AI_SERVICE_ACQUIRE_TIMEOUT_MS:200}
   jobs:
     core-pool-size: ${AI_JOB_CORE_POOL_SIZE:2}
     max-pool-size: ${AI_JOB_MAX_POOL_SIZE:4}
@@ -166,3 +170,9 @@ app:
 logging:
   pattern:
     level: "%5p [%X{requestId:-}]"
+
+# 面试回答评估（SSE）的专用线程池，避免占用 JDK 公共线程池。
+interview:
+  answer-executor:
+    max-threads: ${INTERVIEW_ANSWER_MAX_THREADS:8}
+    queue-capacity: ${INTERVIEW_ANSWER_QUEUE_CAPACITY:16}
