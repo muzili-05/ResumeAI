@@ -36,6 +36,8 @@ $env:AI_SERVICE_BASE_URL = "http://localhost:8081"
 java -jar career-service-app/target/career-service-app-0.0.1-SNAPSHOT.jar
 ```
 
+需要真实 RAG 时，用 `docker compose --profile rag up -d` 额外启动常驻的 Qdrant 与 Ollama（Ollama 镜像约 4.9 GB，`bge-m3` 模型约 1.2 GB），语义召回评测见 [RAG 文档](docs/rag-design-and-usage.md#真实模型语义评测)。
+
 服务依赖、环境变量和生产部署见 [部署文档](docs/production-deployment.md)。首次启动由 Flyway 自动迁移数据库。模块划分见[两服务阶段二完善方案](docs/microservices-phase2-plan.md)。
 
 ## 本地开发 MCP

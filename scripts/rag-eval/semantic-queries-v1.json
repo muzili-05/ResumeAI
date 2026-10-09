@@ -1,0 +1,39 @@
+{
+  "version": "semantic-queries-v1",
+  "description": "RAG 语义召回固定评测集：每份知识文档 3 个口语化问题，刻意不复用章节标题原文；expectedSource 为应召回的知识文件名。negativeQueries 为与知识库无关的问题，理想情况下应被相似度阈值过滤为空结果。",
+  "queries": [
+    { "id": "ops-1", "query": "数据库表结构变更怎么做版本管理，迁移失败了怎么恢复", "expectedSource": "deployment-observability.md" },
+    { "id": "ops-2", "query": "怎么让 Prometheus 采集 Spring Boot 服务的运行指标", "expectedSource": "deployment-observability.md" },
+    { "id": "ops-3", "query": "简历里写接口性能提升 50%，P95 和吞吐量要怎么对比才可信", "expectedSource": "deployment-observability.md" },
+
+    { "id": "interview-1", "query": "面试官追问项目里你本人具体负责了哪部分，应该怎么回答", "expectedSource": "interview-verifiable-evidence.md" },
+    { "id": "interview-2", "query": "回答里提到性能提升却拿不出测量数据，面试评分时怎么处理", "expectedSource": "interview-verifiable-evidence.md" },
+    { "id": "interview-3", "query": "遇到不会的题，是直接说不知道还是凭经验推理一下", "expectedSource": "interview-verifiable-evidence.md" },
+
+    { "id": "spring-1", "query": "同一个类里一个方法调用另一个加了 @Transactional 的方法，为什么事务没生效", "expectedSource": "java-spring.md" },
+    { "id": "spring-2", "query": "变量加了 volatile，多线程下 count++ 就安全了吗", "expectedSource": "java-spring.md" },
+    { "id": "spring-3", "query": "Spring 事务里抛出受检异常，数据会不会回滚", "expectedSource": "java-spring.md" },
+
+    { "id": "mysql-1", "query": "建了 (a,b,c) 的组合索引，查询条件只有 b 能不能用上索引", "expectedSource": "mysql-transactions-indexes.md" },
+    { "id": "mysql-2", "query": "可重复读级别下为什么两次读到的数据一样，底层怎么实现", "expectedSource": "mysql-transactions-indexes.md" },
+    { "id": "mysql-3", "query": "线上数据库报 Deadlock found，应该怎么排查和重试", "expectedSource": "mysql-transactions-indexes.md" },
+
+    { "id": "rag-1", "query": "换了一个向量模型之后，库里原来的向量还能继续检索吗", "expectedSource": "qdrant-rag.md" },
+    { "id": "rag-2", "query": "Markdown 文档按什么方式切块，才能在答案里标出出处", "expectedSource": "qdrant-rag.md" },
+    { "id": "rag-3", "query": "检索出来的外部资料能不能当成候选人自己的项目经历写进简历分析", "expectedSource": "qdrant-rag.md" },
+
+    { "id": "cache-1", "query": "更新数据时先改数据库还是先删缓存，怎么避免读到旧数据", "expectedSource": "redis-rabbitmq.md" },
+    { "id": "cache-2", "query": "生产者发出消息后，怎么确认消息中间件真的收到了", "expectedSource": "redis-rabbitmq.md" },
+    { "id": "cache-3", "query": "消费者处理失败重试几次以后，这条消息最后去了哪里", "expectedSource": "redis-rabbitmq.md" },
+
+    { "id": "match-1", "query": "岗位要求精通分布式系统，简历只写了用过 Redis，算不算满足", "expectedSource": "resume-evidence-matching.md" },
+    { "id": "match-2", "query": "简历优化建议里能不能替候选人补上他没做过的技术", "expectedSource": "resume-evidence-matching.md" },
+    { "id": "match-3", "query": "匹配结果里怎么标注是简历原文哪一句话支撑了判断", "expectedSource": "resume-evidence-matching.md" }
+  ],
+  "negativeQueries": [
+    { "id": "off-1", "query": "羽毛球扣杀动作怎么练" },
+    { "id": "off-2", "query": "红烧肉怎么做才好吃" },
+    { "id": "off-3", "query": "周末去哪里爬山比较好" },
+    { "id": "off-4", "query": "Python 怎么画柱状图" }
+  ]
+}
