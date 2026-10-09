@@ -5,7 +5,9 @@ param(
     [int]$Concurrency = 5,
     [switch]$SkipBuild,
     [switch]$Stress,
-    # 本地门禁可跳过对 BaseUrl（默认生产域名）的健康压测。
+    # 对 BaseUrl（默认生产域名）的健康压测默认不执行，需显式 -HealthLoad 或 -Stress 打开，避免本地门禁误压生产。
+    [switch]$HealthLoad,
+    # 保留以兼容旧命令；现在默认已跳过，且优先于 -HealthLoad/-Stress。
     [switch]$SkipHealthLoad,
     # RAG 语义评测：Auto 在本机 Qdrant 与 Ollama bge-m3 可用时运行，否则跳过；Require 不可用即失败；Skip 不运行。
     [ValidateSet("Auto", "Require", "Skip")]
@@ -78,8 +80,8 @@ if ($E2E -ne "Skip") {
     }
 }
 
-if ($SkipHealthLoad) {
-    Write-Host "== health load: SKIPPED ==" -ForegroundColor Yellow
+if ($SkipHealthLoad -or -not ($HealthLoad -or $Stress)) {
+    Write-Host "== health load: SKIPPED (add -HealthLoad to load-test $BaseUrl) ==" -ForegroundColor Yellow
     Write-Host "QUALITY_GATE_PASS" -ForegroundColor Green
     exit 0
 }
