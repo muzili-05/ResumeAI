@@ -4,7 +4,14 @@ param(
     [int]$HealthRequests = 30,
     [int]$Concurrency = 5,
     [switch]$SkipBuild,
-    [switch]$Stress
+    [switch]$Stress,
+    # 本地门禁可跳过对 BaseUrl（默认生产域名）的健康压测。
+    [switch]$SkipHealthLoad,
+    # RAG 语义评测：Auto 在本机 Qdrant 与 Ollama bge-m3 可用时运行，否则跳过；Require 不可用即失败；Skip 不运行。
+    [ValidateSet("Auto", "Require", "Skip")]
+    [string]$RagSemantic = "Auto",
+    [string]$RagQdrantUrl = "http://127.0.0.1:6333",
+    [string]$RagOllamaUrl = "http://127.0.0.1:11434"
 )
 
 $ErrorActionPreference = "Stop"
@@ -20,6 +27,16 @@ function Invoke-Step([string]$Name, [scriptblock]$Action) {
     }
 }
 
+function Test-RagDependencies {
+    try {
+        $null = Invoke-RestMethod "$RagQdrantUrl/readyz" -TimeoutSec 3
+        $models = (Invoke-RestMethod "$RagOllamaUrl/api/tags" -TimeoutSec 3).models.name
+        return [bool]($models | Where-Object { $_ -like "bge-m3*" })
+    } catch {
+        return $false
+    }
+}
+
 if (-not $SkipBuild) {
     Push-Location $backendRoot
     try { Invoke-Step "backend tests" { mvn -B -ntp test } }
@@ -31,6 +48,24 @@ if (-not $SkipBuild) {
         Invoke-Step "frontend lint" { npm run lint }
         Invoke-Step "frontend build" { npm run build }
     } finally { Pop-Location }
+}
+
+if ($RagSemantic -ne "Skip") {
+    if (Test-RagDependencies) {
+        $ragArguments = @{ QdrantUrl = $RagQdrantUrl; OllamaUrl = $RagOllamaUrl; SkipBuild = [bool]$SkipBuild }
+        Write-Host "== RAG semantic evaluation ==" -ForegroundColor Cyan
+        & (Join-Path $PSScriptRoot "verify-rag-semantic.ps1") @ragArguments
+    } elseif ($RagSemantic -eq "Require") {
+        throw "RAG semantic evaluation required but Qdrant ($RagQdrantUrl) or Ollama bge-m3 ($RagOllamaUrl) is unavailable"
+    } else {
+        Write-Host "== RAG semantic evaluation: SKIPPED (Qdrant or Ollama bge-m3 unavailable; run docker compose --profile rag up -d) ==" -ForegroundColor Yellow
+    }
+}
+
+if ($SkipHealthLoad) {
+    Write-Host "== health load: SKIPPED ==" -ForegroundColor Yellow
+    Write-Host "QUALITY_GATE_PASS" -ForegroundColor Green
+    exit 0
 }
 
 $requestCount = if ($Stress) { [Math]::Max($HealthRequests, 300) } else { $HealthRequests }
