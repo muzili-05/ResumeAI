@@ -19,6 +19,10 @@ param(
     [double]$MinHitAt3 = 0.8,
     # 无关问题允许被召回的数量；超过即说明 rag.min-score 失效（例如更换了 Embedding 模型）。
     [int]$MaxFalseRecalls = 0,
+    # 评测使用的 rag.min-score；小于 0 时读取 AI 服务 application.yml 中的默认值，保证评测的就是交付配置。
+    [double]$MinScore = -1,
+    # 阈值两侧的最小余量：正例预期文档最高分、无关问题过滤前最高分都必须与阈值相距至少该值。
+    [double]$MinMargin = 0.01,
     [switch]$SkipBuild
 )
 
@@ -45,6 +49,24 @@ function Assert-Dependencies {
     if (-not ($models | Where-Object { $_ -like 'bge-m3*' })) {
         throw '未找到 bge-m3 模型。请先执行 docker exec resumeai-ollama ollama pull bge-m3'
     }
+}
+
+function Resolve-MinScore {
+    if ($MinScore -ge 0) { return $MinScore }
+    $config = Join-Path $backend 'career-ai-service-app\src\main\resources\application.yml'
+    $match = Select-String -LiteralPath $config -Pattern 'RAG_MIN_SCORE:([0-9.]+)' | Select-Object -First 1
+    if ($null -eq $match) { throw "无法从 $config 读取 RAG_MIN_SCORE 默认值，请通过 -MinScore 指定" }
+    return [double]$match.Matches[0].Groups[1].Value
+}
+
+function Get-RawCandidates([string]$Query) {
+    # 绕过阈值直接查询，用于测量阈值两侧余量。请求体必须按 UTF-8 发送，否则中文会被替换后再向量化。
+    $embedBody = @{ model = 'bge-m3'; input = $Query } | ConvertTo-Json
+    $vector = (Invoke-RestMethod -Method POST "$OllamaUrl/api/embed" -ContentType 'application/json; charset=utf-8' `
+        -Body ([Text.Encoding]::UTF8.GetBytes($embedBody))).embeddings[0]
+    $searchBody = @{ vector = $vector; limit = 10; with_payload = @('source') } | ConvertTo-Json -Depth 3 -Compress
+    return @((Invoke-RestMethod -Method POST "$QdrantUrl/collections/$Collection/points/search" `
+        -ContentType 'application/json' -Body $searchBody).result)
 }
 
 function Get-PointCount {
@@ -87,6 +109,8 @@ function Search([string]$Query) {
 }
 
 Assert-Dependencies
+$threshold = Resolve-MinScore
+$ragEnvironment['RAG_MIN_SCORE'] = $threshold.ToString([Globalization.CultureInfo]::InvariantCulture)
 if (-not $SkipBuild) {
     Push-Location $backend
     try { & mvn.cmd -q -DskipTests -pl career-ai-service-app -am package }
@@ -158,6 +182,20 @@ try {
     }
     $falseRecalls = @($negativeRows | Where-Object { $_.Returned -gt 0 }).Count
 
+    # 阈值余量：绕过阈值测量正例在预期文档上的最高分、无关问题的最高分。
+    $positiveRaw = foreach ($item in $evaluation.queries) {
+        $hit = Get-RawCandidates $item.query | Where-Object { [string]$_.payload.source -like "*$($item.expectedSource)" } | Select-Object -First 1
+        [pscustomobject]@{ Id = $item.id; Score = if ($hit) { [double]$hit.score } else { 0.0 } }
+    }
+    $negativeRaw = foreach ($item in @($evaluation.negativeQueries)) {
+        $top = Get-RawCandidates $item.query | Select-Object -First 1
+        [pscustomobject]@{ Id = $item.id; Score = if ($top) { [double]$top.score } else { 0.0 } }
+    }
+    $weakestPositive = $positiveRaw | Sort-Object Score | Select-Object -First 1
+    $strongestNegative = $negativeRaw | Sort-Object Score -Descending | Select-Object -First 1
+    $marginAbove = [math]::Round($weakestPositive.Score - $threshold, 4)
+    $marginBelow = if ($strongestNegative) { [math]::Round($threshold - $strongestNegative.Score, 4) } else { $null }
+
     $total = @($rows).Count
     $hitAt1 = @($rows | Where-Object { $_.Rank -eq 1 }).Count / $total
     $hitAt3 = @($rows | Where-Object { $_.Rank -ge 1 -and $_.Rank -le 3 }).Count / $total
@@ -175,10 +213,17 @@ try {
         mrrAt3 = [math]::Round($mrr, 4)
         negativeQueries = @($negativeRows).Count
         negativeFalseRecalls = $falseRecalls
-        negativeMaxScore = ($negativeRows | Measure-Object -Property TopScore -Maximum).Maximum
-        positiveMinTop1Score = ($rows | Measure-Object -Property Top1Score -Minimum).Minimum
+        minScore = $threshold
+        rawPositiveMinExpectedScore = [math]::Round($weakestPositive.Score, 4)
+        rawPositiveMinExpectedId = $weakestPositive.Id
+        rawNegativeMaxScore = if ($strongestNegative) { [math]::Round($strongestNegative.Score, 4) } else { $null }
+        rawNegativeMaxId = if ($strongestNegative) { $strongestNegative.Id } else { $null }
+        marginAboveThreshold = $marginAbove
+        marginBelowThreshold = $marginBelow
         results = $rows
         negativeResults = $negativeRows
+        rawPositiveScores = $positiveRaw
+        rawNegativeScores = $negativeRaw
     }
     $reportPath = Join-Path $outputDir 'semantic-report.json'
     $report | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $reportPath -Encoding UTF8
@@ -194,7 +239,8 @@ try {
         $misses | ForEach-Object { Write-Host "  [$($_.Id)] 期望 $($_.Expected)，排名 $($_.Rank)，第一条 $($_.Top1)：$($_.Query)" }
     }
     if (@($negativeRows).Count -gt 0) {
-        Write-Host ("无关问题误召回 {0}/{1}（仅统计过滤后仍返回的结果）；正例第一条最低分 {3}。" -f $falseRecalls, @($negativeRows).Count, $report.negativeMaxScore, $report.positiveMinTop1Score)
+        Write-Host ("无关问题误召回 {0}/{1}（阈值 {2} 过滤后）" -f $falseRecalls, @($negativeRows).Count, $threshold)
+        Write-Host ("阈值余量：正例预期文档最低 {0:N3}（{1}）高出阈值 {2:N3}；无关问题最高 {3:N3}（{4}）低于阈值 {5:N3}" -f $weakestPositive.Score, $weakestPositive.Id, $marginAbove, $strongestNegative.Score, $strongestNegative.Id, $marginBelow)
     }
     Write-Host ("Hit@1={0:P1}  Hit@3={1:P1}  MRR@3={2:N3}  报告：{3}" -f $hitAt1, $hitAt3, $mrr, $reportPath)
     if ($hitAt3 -lt $MinHitAt3) {
@@ -203,7 +249,10 @@ try {
     if ($falseRecalls -gt $MaxFalseRecalls) {
         throw "无关问题误召回 $falseRecalls 个，超过允许的 $MaxFalseRecalls 个，请重新校准 rag.min-score"
     }
-    Write-Host '[PASS] 语义召回与无关问题过滤均达到阈值' -ForegroundColor Green
+    if ($marginAbove -lt $MinMargin -or ($null -ne $marginBelow -and $marginBelow -lt $MinMargin)) {
+        throw "阈值余量不足（高出 $marginAbove、低于 $marginBelow，要求至少 $MinMargin），请重新校准 rag.min-score 或改进检索"
+    }
+    Write-Host '[PASS] 语义召回、无关问题过滤与阈值余量均达标' -ForegroundColor Green
 } finally {
     if ($null -ne $aiProcess -and -not $aiProcess.HasExited) {
         Stop-Process -Id $aiProcess.Id

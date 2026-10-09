@@ -26,8 +26,8 @@ public class RagProperties {
     @Min(1) private int embeddingDimension = 1024;
     @Min(1) private int topK = 5;
     @Min(1) private int maxSearchK = 20;
-    // bge-m3 实测：相关问题第一条 ≥ 0.58，无关问题 ≤ 0.46（scripts/verify-rag-semantic.ps1）。
-    @DecimalMin("0.0") @DecimalMax("1.0") private double minScore = 0.5;
+    // bge-m3 实测（评测集 v2）：正例预期文档最高分 ≥ 0.542，无关问题最高 0.499，取两者中点；见 scripts/verify-rag-semantic.ps1。
+    @DecimalMin("0.0") @DecimalMax("1.0") private double minScore = 0.52;
     @Min(1) private int queryMaxLength = 2000;
     @Min(1) private int maxContextChars = 2400;
     @Min(1) private int maxResultContentChars = 700;
