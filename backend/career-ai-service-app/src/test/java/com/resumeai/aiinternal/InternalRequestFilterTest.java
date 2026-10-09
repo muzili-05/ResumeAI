@@ -1,5 +1,7 @@
 package com.resumeai.aiinternal;
 
+import com.resumeai.common.logging.RequestIdContext;
+import org.slf4j.MDC;
 import com.resumeai.aicontract.AiContract;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.resumeai.aiclient.AiRuntimeProperties;
@@ -11,6 +13,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -67,6 +70,36 @@ class InternalRequestFilterTest {
 
         verify(chain).doFilter(request, response);
         assertThat(response.getHeader(AiContract.REQUEST_ID_HEADER)).isEqualTo("request-1");
+    }
+
+    @Test
+    void exposesRequestIdToLogContextOnlyDuringRequest() throws Exception {
+        var request = request();
+        request.addHeader(AiContract.TOKEN_HEADER, TOKEN);
+        request.addHeader(AiContract.REQUEST_ID_HEADER, "req-from-api");
+        request.addHeader(AiContract.DEADLINE_HEADER, Long.toString(System.currentTimeMillis() + 10_000));
+        var seen = new java.util.concurrent.atomic.AtomicReference<String>();
+
+        filter.doFilter(request, new MockHttpServletResponse(),
+                (req, res) -> seen.set(MDC.get(RequestIdContext.MDC_KEY)));
+
+        assertThat(seen.get()).isEqualTo("req-from-api");
+        assertThat(MDC.get(RequestIdContext.MDC_KEY)).isNull();
+    }
+
+    @Test
+    void rejectsRequestIdThatCouldForgeLogLines() throws Exception {
+        var request = request();
+        request.addHeader(AiContract.TOKEN_HEADER, TOKEN);
+        request.addHeader(AiContract.REQUEST_ID_HEADER, "bad id\nforged=1");
+        request.addHeader(AiContract.DEADLINE_HEADER, Long.toString(System.currentTimeMillis() + 10_000));
+        var response = new MockHttpServletResponse();
+        FilterChain chain = mock(FilterChain.class);
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(response.getStatus()).isEqualTo(400);
+        verify(chain, never()).doFilter(request, response);
     }
 
     private MockHttpServletRequest request() {

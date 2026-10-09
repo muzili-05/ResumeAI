@@ -5,10 +5,12 @@ import com.resumeai.aiclient.AiRuntimeProperties;
 import com.resumeai.aicontract.AiContract;
 import com.resumeai.common.api.ApiResponse;
 import com.resumeai.common.api.ErrorCode;
+import com.resumeai.common.logging.RequestIdContext;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.MDC;
 import org.springframework.http.MediaType;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -39,7 +41,7 @@ public class InternalRequestFilter extends OncePerRequestFilter {
             return;
         }
         String requestId = request.getHeader(AiContract.REQUEST_ID_HEADER);
-        if (requestId == null || requestId.isBlank() || requestId.length() > 100) {
+        if (!RequestIdContext.isSafe(requestId)) {
             writeError(response, HttpServletResponse.SC_BAD_REQUEST, ErrorCode.VALIDATION_FAILED, "请求标识无效");
             return;
         }
@@ -54,7 +56,13 @@ public class InternalRequestFilter extends OncePerRequestFilter {
             return;
         }
         response.setHeader(AiContract.REQUEST_ID_HEADER, requestId);
-        chain.doFilter(request, response);
+        // 与业务服务使用同一请求标识，AI 侧日志可按 requestId 检索。
+        MDC.put(RequestIdContext.MDC_KEY, requestId);
+        try {
+            chain.doFilter(request, response);
+        } finally {
+            MDC.remove(RequestIdContext.MDC_KEY);
+        }
     }
 
     private boolean tokenMatches(String supplied) {

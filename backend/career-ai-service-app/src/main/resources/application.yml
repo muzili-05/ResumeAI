@@ -88,3 +88,8 @@ rag:
   embedding-timeout-ms: ${RAG_EMBEDDING_TIMEOUT_MS:30000}
   ingest-batch-size: ${RAG_INGEST_BATCH_SIZE:32}
   ingest-on-startup: ${RAG_INGEST_ON_STARTUP:false}
+
+# 每行日志带上请求标识（MDC requestId），用于跨 API、Worker、AI 服务检索同一请求。
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]"

@@ -161,3 +161,8 @@ ops:
 app:
   public-api:
     enabled: ${PUBLIC_API_ENABLED:true}
+
+# 每行日志带上请求标识（MDC requestId），用于跨 API、Worker、AI 服务检索同一请求。
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]"

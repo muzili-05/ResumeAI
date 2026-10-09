@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.resumeai.common.api.ErrorCode;
 import com.resumeai.common.exception.BusinessException;
+import com.resumeai.common.logging.RequestIdContext;
 import com.resumeai.outbox.entity.OutboxEventEntity;
 import com.resumeai.outbox.mapper.OutboxEventMapper;
 import com.resumeai.outbox.model.OutboxEventType;
@@ -33,7 +34,7 @@ public class OutboxServiceImpl implements OutboxService {
         entity.setAggregateType("RESUME");
         entity.setAggregateId(resumeId);
         entity.setEventType(OutboxEventType.RESUME_PARSE_REQUESTED.name());
-        entity.setPayloadJson(toJson(new ResumeParsingMessage(resumeId)));
+        entity.setPayloadJson(toJson(new ResumeParsingMessage(resumeId, RequestIdContext.current().orElse(null))));
         entity.setStatus(OutboxStatus.PENDING.name());
         entity.setAttemptCount(0);
         entity.setNextAttemptTime(now);

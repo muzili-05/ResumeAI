@@ -13,7 +13,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 /** Records one concise, searchable log entry for every API request. */
 @Component
@@ -22,8 +21,6 @@ import java.util.regex.Pattern;
 public class RequestLoggingFilter extends OncePerRequestFilter {
     /** 在请求和响应之间传递链路标识的 HTTP 头名称。 */
     public static final String REQUEST_ID_HEADER = "X-Request-ID";
-    private static final String REQUEST_ID_MDC_KEY = "requestId";
-    private static final Pattern SAFE_REQUEST_ID = Pattern.compile("[A-Za-z0-9._-]{1,64}");
     private static final long SLOW_REQUEST_THRESHOLD_MS = 1_000;
 
     /**
@@ -54,7 +51,7 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
     ) throws ServletException, IOException {
         String requestId = requestId(request);
         long startedAt = System.nanoTime();
-        MDC.put(REQUEST_ID_MDC_KEY, requestId);
+        MDC.put(RequestIdContext.MDC_KEY, requestId);
         response.setHeader(REQUEST_ID_HEADER, requestId);
         try {
             filterChain.doFilter(request, response);
@@ -71,14 +68,12 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
                         request.getMethod(), request.getRequestURI(), response.getStatus(), durationMs, requestId
                 );
             }
-            MDC.remove(REQUEST_ID_MDC_KEY);
+            MDC.remove(RequestIdContext.MDC_KEY);
         }
     }
 
     private String requestId(HttpServletRequest request) {
         String supplied = request.getHeader(REQUEST_ID_HEADER);
-        return supplied != null && SAFE_REQUEST_ID.matcher(supplied).matches()
-                ? supplied
-                : UUID.randomUUID().toString();
+        return RequestIdContext.isSafe(supplied) ? supplied : UUID.randomUUID().toString();
     }
 }

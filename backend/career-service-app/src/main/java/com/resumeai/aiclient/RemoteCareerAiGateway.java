@@ -7,6 +7,7 @@ import com.resumeai.aicontract.RagSearchResult;
 import com.resumeai.common.api.ApiResponse;
 import com.resumeai.common.api.ErrorCode;
 import com.resumeai.common.exception.BusinessException;
+import com.resumeai.common.logging.RequestIdContext;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.ParameterizedTypeReference;
@@ -17,7 +18,6 @@ import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
 import java.util.List;
-import java.util.UUID;
 
 /** 无自动重试的内部 HTTP 客户端；一次业务调用只产生一次 AI 服务请求。 */
 @Component
@@ -59,7 +59,8 @@ public class RemoteCareerAiGateway implements CareerAiGateway {
 
     private <T> T post(String endpoint, Object request, ParameterizedTypeReference<ApiResponse<T>> type) {
         String path = AiContract.BASE_PATH + endpoint;
-        String requestId = UUID.randomUUID().toString();
+        // 沿用当前 HTTP 请求或消息消费的请求标识，AI 服务日志才能与业务日志关联。
+        String requestId = RequestIdContext.currentOrNew();
         long deadline = System.currentTimeMillis() + properties.getRequestTimeoutMs();
         try {
             ApiResponse<T> response = client.post().uri(path).contentType(MediaType.APPLICATION_JSON)

@@ -1,6 +1,7 @@
 package com.resumeai.interview.controller;
 
 import com.resumeai.common.api.ApiResponse;
+import com.resumeai.common.logging.RequestIdContext;
 import com.resumeai.interview.dto.InterviewSessionResponse;
 import com.resumeai.interview.dto.StartInterviewRequest;
 import com.resumeai.interview.dto.SubmitAnswerRequest;
@@ -90,7 +91,8 @@ public class MockInterviewController {
     ) {
         SseEmitter emitter = new SseEmitter(60_000L);
         if (metrics != null) metrics.sseRequest("accepted");
-        CompletableFuture.runAsync(() -> {
+        // 回答评估在其他线程执行，需带上当前请求标识。
+        CompletableFuture.runAsync(RequestIdContext.propagate(() -> {
             try {
                 emitter.send(SseEmitter.event().name("status").data("processing"));
                 InterviewSessionResponse result = mockInterviewService.answer(id, request.answer(), authentication.getName());
@@ -101,7 +103,7 @@ public class MockInterviewController {
                 try { emitter.send(SseEmitter.event().name("error").data("answer_failed")); } catch (Exception ignored) { }
                 emitter.completeWithError(exception);
             }
-        });
+        }));
         emitter.onTimeout(emitter::complete);
         return emitter;
     }
