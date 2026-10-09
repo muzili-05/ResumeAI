@@ -1,6 +1,15 @@
+#requires -Version 7.4
+<#
+.SYNOPSIS
+AI 后台任务验收：异步解析 -> 创建任务 -> 执行成功 -> 相同请求幂等复用 -> 其他用户 404。
+
+.DESCRIPTION
+面向已运行的本地业务服务（默认 8080），不启停进程。测试用户使用 e2e_smoke_ 前缀，
+无论成功失败都在结束时清理；未指定 -PdfPath 时生成临时 PDF。
+#>
 [CmdletBinding()]
 param(
-    [string]$BaseUrl = "http://localhost:18080",
+    [string]$BaseUrl = "http://localhost:8080",
     [string]$PdfPath = "",
     [int]$TimeoutSeconds = 90
 )
@@ -38,12 +47,8 @@ function Invoke-Api {
     Invoke-RestMethod @parameters
 }
 
-if (-not $PdfPath) {
-    $PdfPath = Get-ChildItem "$PSScriptRoot\..\data\resumes" -Filter *.pdf |
-        Select-Object -First 1 -ExpandProperty FullName
-}
-if (-not $PdfPath -or -not (Test-Path -LiteralPath $PdfPath)) {
-    throw "找不到验收用 PDF，请通过 -PdfPath 指定文件。"
+if ($PdfPath -and -not (Test-Path -LiteralPath $PdfPath)) {
+    throw "找不到验收用 PDF：$PdfPath"
 }
 
 $health = Invoke-RestMethod "$BaseUrl/actuator/health"
@@ -51,8 +56,17 @@ Assert-True ($health.status -eq "UP") "应用健康检查为 UP"
 
 $suffix = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
 $password = "Smoke123!"
-$ownerName = "smoke_$suffix"
-$otherName = "other_$suffix"
+$ownerName = "e2e_smoke_$suffix"
+$otherName = "e2e_smoke_$($suffix + 1)"
+$generatedPdf = $null
+if (-not $PdfPath) {
+    . "$PSScriptRoot\smoke-pdf.ps1"
+    $generatedPdf = Join-Path ([IO.Path]::GetTempPath()) "ai-job-smoke-$suffix.pdf"
+    New-SmokePdf $generatedPdf @("AI Job Smoke - Java Backend Engineer", "Skills: Java, Spring Boot, MySQL, Redis")
+    $PdfPath = $generatedPdf
+}
+
+try {
 
 $owner = Invoke-Api POST "/api/auth/register" -Body @{
     username = $ownerName
@@ -115,3 +129,9 @@ Assert-True ($foreign.StatusCode -eq 404) "其他用户无法读取任务（HTTP
     ResultSource = $job.data.resultSource
     LatencyMs = $job.data.latencyMs
 } | Format-List
+} finally {
+    & "$PSScriptRoot\cleanup-smoke-users.ps1" -Usernames $ownerName, $otherName
+    if ($generatedPdf) {
+        Remove-Item -LiteralPath $generatedPdf -Force -ErrorAction SilentlyContinue
+    }
+}

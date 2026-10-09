@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$Token,
     [Parameter(Mandatory = $true)][long]$ResumeId,
-    [string]$BaseUrl = 'http://localhost:8081/api',
+    [string]$BaseUrl = 'http://localhost:8080/api',
     [string]$JobDescription = 'Java backend, Spring Boot, MySQL, Redis.'
 )
 
