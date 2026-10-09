@@ -76,7 +76,8 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:11434:11434"
-    # 模型文件（bge-m3 约 1.2 GB）持久化，首次需执行：docker exec resumeai-ollama ollama pull bge-m3
+    # 模型文件持久化。RAG 需要：docker exec resumeai-ollama ollama pull bge-m3（约 1.2 GB）；
+    # 忠实度评测可选：docker exec resumeai-ollama ollama pull bespoke-minicheck（约 4.7 GB，许可自行确认）
     volumes:
       - ollama-data:/root/.ollama
 

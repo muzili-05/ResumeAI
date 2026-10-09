@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.resumeai.guardrail.FaithfulnessChecker;
 import com.resumeai.guardrail.UntrustedInput;
 import com.resumeai.observability.ResumeAiMetrics;
 import com.resumeai.aicontract.AiModels.InterviewEvaluation;
@@ -49,7 +50,8 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 @Slf4j
 public class AiCareerServiceImpl implements AiCareerService {
-    private static final List<String> KNOWN_SKILLS = List.of(
+    /** 已知技术词，供技能匹配与生成内容事实溯源共用。 */
+    public static final List<String> KNOWN_SKILLS = List.of(
             "Java", "JavaScript", "TypeScript", "Python", "Go", "C#", "Spring Boot",
             "Spring Cloud", "MySQL", "Redis", "Docker", "Vue", "React", "Node.js",
             "JWT", "MyBatis", "MyBatis-Plus", "Kafka", "RabbitMQ", "RocketMQ",
@@ -368,6 +370,7 @@ public class AiCareerServiceImpl implements AiCareerService {
             throw new IllegalArgumentException("AI 简历解析结果为空");
         }
         List<String> skills = mergeKnownSkills(safeList(value.skills()), resumeText);
+        recordUnsupportedClaims("resume_parse", resumeText, value.professionalSummary(), value.highlights());
         return new ResumeProfile(
                 textOrDefault(value.professionalSummary(), "待补充职业概述"),
                 skills,
@@ -398,6 +401,7 @@ public class AiCareerServiceImpl implements AiCareerService {
         if (requirements.isEmpty()) {
             requirements = fallbackRequirements(resumeText, jobDescription, match, evidence);
         }
+        recordUnsupportedClaims("resume_optimize", resumeText, value.optimizedSummary(), value.rewrittenHighlights());
         return new ResumeOptimization(
                 match.score(),
                 match.matched(),
@@ -967,15 +971,24 @@ public class AiCareerServiceImpl implements AiCareerService {
      * 使用字母数字边界匹配英文技术名，避免 JavaScript 误命中 Java、MongoDB 误命中 Go。
      */
     private boolean containsSkill(String normalizedText, String skill) {
-        String normalizedSkill = skill.toLowerCase(Locale.ROOT);
-        if (normalizedSkill.codePoints().anyMatch(codePoint -> Character.UnicodeScript.of(codePoint)
-                == Character.UnicodeScript.HAN)) {
-            return normalizedText.contains(normalizedSkill);
+        return FaithfulnessChecker.containsTerm(normalizedText, skill);
+    }
+
+    /**
+     * 模型生成的概述与亮点中，数字和技术词必须能在简历原文中找到；只记录日志与指标，不修改返回结果。
+     */
+    private void recordUnsupportedClaims(String useCase, String resumeText, String summary, List<String> highlights) {
+        List<String> claims = new ArrayList<>();
+        if (summary != null && !summary.isBlank()) claims.add(summary);
+        claims.addAll(safeList(highlights));
+        FaithfulnessChecker.Report report = FaithfulnessChecker.check(resumeText, claims, KNOWN_SKILLS);
+        if (report.supported()) return;
+        log.warn("event=unsupported_claims useCase={} claims={} unsupportedClaims={} numbers={} terms={}",
+                useCase, report.claims(), report.findings().size(), report.unsupportedNumbers(), report.unsupportedTerms());
+        if (metrics != null) {
+            if (report.unsupportedNumbers() > 0) metrics.unsupportedClaims(useCase, "number", report.unsupportedNumbers());
+            if (report.unsupportedTerms() > 0) metrics.unsupportedClaims(useCase, "technology", report.unsupportedTerms());
         }
-        Pattern pattern = Pattern.compile(
-                "(?<![\\p{L}\\p{N}])" + Pattern.quote(normalizedSkill) + "(?![\\p{L}\\p{N}])"
-        );
-        return pattern.matcher(normalizedText).find();
     }
 
     /**

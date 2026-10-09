@@ -60,6 +60,29 @@ class AiCareerServiceTest {
     }
 
     @Test
+    void recordsGeneratedClaimsThatCannotBeTracedToResume() {
+        ModelGateway gateway = mock(ModelGateway.class);
+        when(gateway.chatJson(any(ModelGatewayRequest.class))).thenReturn(Optional.of(new ModelGatewayResult(
+                "deepseek", "deepseek-test", """
+                {"score":70,"matchedSkills":["Java"],"missingSkills":[],"optimizedSummary":"Java 后端工程师",
+                 "rewrittenHighlights":["把 P95 从 800ms 降到 50ms","使用 Kafka 重构异步通知"],
+                 "suggestions":[],"source":"DEEPSEEK","requirementAnalyses":[],"evidence":[]}
+                """, 0, null)));
+        var registry = new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+        var impl = new AiCareerServiceImpl(gateway, new ObjectMapper());
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(
+                impl, "setMetrics", new com.resumeai.observability.ResumeAiMetrics(registry));
+
+        var result = impl.optimizeResume("Java 后端工程师，使用 RabbitMQ，把 P95 从 800ms 降到 200ms", "Java 后端");
+
+        assertThat(result.rewrittenHighlights()).hasSize(2);
+        assertThat(registry.find("resumeai.ai.output.unsupported_claims").tag("kind", "number").counter().count())
+                .isEqualTo(1.0);
+        assertThat(registry.find("resumeai.ai.output.unsupported_claims").tag("kind", "technology").counter().count())
+                .isEqualTo(1.0);
+    }
+
+    @Test
     void shouldParseResumeWithoutApiKey() {
         var profile = service.parseResume("Java 开发工程师\n负责 Spring Boot 微服务开发和 MySQL 优化，接口耗时降低 30%");
 

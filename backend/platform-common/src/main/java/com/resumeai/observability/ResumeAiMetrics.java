@@ -65,6 +65,16 @@ public class ResumeAiMetrics {
                 .increment();
     }
 
+    /** 模型生成内容中无法在原文溯源的数字或技术词数量（kind=number|technology）。 */
+    public void unsupportedClaims(String useCase, String kind, int count) {
+        Counter.builder("resumeai.ai.output.unsupported_claims")
+                .description("Numbers or technologies in generated text not found in the source resume")
+                .tag("use_case", safe(useCase))
+                .tag("kind", safe(kind))
+                .register(registry)
+                .increment(Math.max(0, count));
+    }
+
     /** 业务服务调用 AI 服务的结果：success、busy（并发已满）、timeout、failed。 */
     public void aiClientCall(String endpoint, String result, long latencyMs) {
         Counter.builder("resumeai.ai.client.calls")

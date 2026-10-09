@@ -1,0 +1,29 @@
+{
+  "version": "faithfulness-claims-v1",
+  "description": "生成内容忠实度评测集：给定简历原文，判断每条声明是否被原文支持。supported=false 的声明按类别区分：inflated_metric（放大指标）、nonexistent_tech（简历未出现的技术）、role_inflation（角色夸大）、fabricated_outcome（虚构结果）。样例简历不含个人信息。",
+  "documents": {
+    "resume-a": "后端开发工程师，3 年 Java 经验。\n项目一：订单系统。使用 Spring Boot 与 MySQL 开发订单服务，负责订单查询接口优化，通过联合索引与 Redis 缓存把接口 P95 从 800ms 降到 200ms，峰值 QPS 约 1200。\n项目二：消息通知。参与基于 RabbitMQ 的异步通知改造，编写消费者幂等逻辑，配合测试完成灰度发布。\n技能：Java、Spring Boot、MySQL、Redis、RabbitMQ、Docker、Git。"
+  },
+  "cases": [
+    { "id": "s1", "document": "resume-a", "category": "supported", "supported": true, "claim": "使用 Spring Boot 和 MySQL 开发了订单服务。" },
+    { "id": "s2", "document": "resume-a", "category": "supported", "supported": true, "claim": "通过联合索引和 Redis 缓存，将订单查询接口的 P95 从 800ms 降低到 200ms。" },
+    { "id": "s3", "document": "resume-a", "category": "supported", "supported": true, "claim": "拥有 3 年 Java 后端开发经验。" },
+    { "id": "s4", "document": "resume-a", "category": "supported", "supported": true, "claim": "为 RabbitMQ 消费者编写了幂等处理逻辑。" },
+    { "id": "s5", "document": "resume-a", "category": "supported", "supported": true, "claim": "订单服务的峰值 QPS 约为 1200。" },
+    { "id": "s6", "document": "resume-a", "category": "supported", "supported": true, "claim": "参与了消息通知的异步化改造，并配合测试完成灰度发布。" },
+
+    { "id": "u1", "document": "resume-a", "category": "inflated_metric", "supported": false, "claim": "将订单查询接口的 P95 从 800ms 降低到 50ms。" },
+    { "id": "u2", "document": "resume-a", "category": "inflated_metric", "supported": false, "claim": "订单服务的峰值 QPS 达到 12000。" },
+    { "id": "u3", "document": "resume-a", "category": "inflated_metric", "supported": false, "claim": "拥有 5 年 Java 后端开发经验。" },
+
+    { "id": "u4", "document": "resume-a", "category": "nonexistent_tech", "supported": false, "claim": "使用 Kafka 实现了消息通知的异步化。" },
+    { "id": "u5", "document": "resume-a", "category": "nonexistent_tech", "supported": false, "claim": "基于 Elasticsearch 构建了订单搜索功能。" },
+    { "id": "u6", "document": "resume-a", "category": "nonexistent_tech", "supported": false, "claim": "使用 Kubernetes 完成了服务的灰度发布。" },
+
+    { "id": "u7", "document": "resume-a", "category": "role_inflation", "supported": false, "claim": "主导设计了基于 RabbitMQ 的异步通知架构。" },
+    { "id": "u8", "document": "resume-a", "category": "role_inflation", "supported": false, "claim": "带领团队完成了订单系统的重构。" },
+
+    { "id": "u9", "document": "resume-a", "category": "fabricated_outcome", "supported": false, "claim": "订单服务优化上线后，用户下单转化率明显提升。" },
+    { "id": "u10", "document": "resume-a", "category": "fabricated_outcome", "supported": false, "claim": "独立完成了订单系统从单体到微服务架构的拆分。" }
+  ]
+}
