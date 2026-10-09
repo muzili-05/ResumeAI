@@ -13,7 +13,7 @@ param(
     [string]$QdrantUrl = 'http://127.0.0.1:6333',
     [string]$OllamaUrl = 'http://127.0.0.1:11434',
     [string]$Collection = 'resumeai_knowledge',
-    [string]$QueryFile = "$PSScriptRoot\rag-eval\semantic-queries-v1.json",
+    [string]$QueryFile = "$PSScriptRoot\rag-eval\semantic-queries-v2.json",
     [int]$AiPort = 18091,
     [int]$TopK = 3,
     [double]$MinHitAt3 = 0.8,
@@ -184,6 +184,10 @@ try {
     $report | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $reportPath -Encoding UTF8
 
     $rows | Format-Table Id, Rank, Top1Score, Top1, Top1Section -AutoSize | Out-String -Width 200 | Write-Host
+    $rows | Group-Object Expected | ForEach-Object {
+        $top1 = @($_.Group | Where-Object { $_.Rank -eq 1 }).Count
+        Write-Host ("  {0,-34} Hit@1 {1}/{2}" -f $_.Name, $top1, $_.Count)
+    }
     $misses = @($rows | Where-Object { $_.Rank -ne 1 })
     if ($misses.Count -gt 0) {
         Write-Host '未排第一的问题：'
