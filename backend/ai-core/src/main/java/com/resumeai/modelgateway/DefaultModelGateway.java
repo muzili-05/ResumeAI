@@ -1,5 +1,6 @@
 package com.resumeai.modelgateway;
 
+import com.resumeai.guardrail.PiiMasker;
 import com.resumeai.modelgateway.deepseek.DeepSeekClient;
 import com.resumeai.modelgateway.deepseek.DeepSeekChatResult;
 import com.resumeai.observability.ResumeAiMetrics;
@@ -25,7 +26,6 @@ public class DefaultModelGateway implements ModelGateway {
     private final Clock modelGatewayClock;
     private final ResumeAiMetrics metrics;
 
-    @Autowired
     public DefaultModelGateway(
             DeepSeekClient deepSeekClient,
             ModelGatewayProperties properties,
@@ -34,6 +34,8 @@ public class DefaultModelGateway implements ModelGateway {
         this(deepSeekClient, properties, modelGatewayClock, null);
     }
 
+    // Spring 必须使用带指标的构造器，否则模型调用与降级指标不会被记录。
+    @Autowired
     public DefaultModelGateway(
             DeepSeekClient deepSeekClient,
             ModelGatewayProperties properties,
@@ -64,7 +66,10 @@ public class DefaultModelGateway implements ModelGateway {
             log.warn("event=model_gateway_unknown_provider provider={} useCase={}", provider, request.useCase());
             return Optional.empty();
         }
-        String userPrompt = truncate(request.userPrompt(), properties.getMaxPromptChars());
+        // 发送到外部模型前脱敏个人信息；只记录类型与数量，不记录原文。
+        PiiMasker.Result masked = PiiMasker.mask(request.userPrompt());
+        recordMasking(request.useCase(), masked);
+        String userPrompt = truncate(masked.text(), properties.getMaxPromptChars());
         int promptChars = request.systemPrompt().length() + userPrompt.length();
         long startedAt = modelGatewayClock.millis();
         Optional<DeepSeekChatResult> response;
@@ -162,5 +167,11 @@ public class DefaultModelGateway implements ModelGateway {
                 maxChars
         );
         return value.substring(0, maxChars);
+    }
+
+    private void recordMasking(String useCase, PiiMasker.Result masked) {
+        if (masked.total() == 0) return;
+        log.info("event=pii_masked useCase={} counts={}", useCase, masked.counts());
+        if (metrics != null) masked.counts().forEach((type, count) -> metrics.piiMasked(useCase, type, count));
     }
 }

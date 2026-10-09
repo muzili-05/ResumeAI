@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.resumeai.guardrail.UntrustedInput;
+import com.resumeai.observability.ResumeAiMetrics;
 import com.resumeai.aicontract.AiModels.InterviewEvaluation;
 import com.resumeai.aicontract.AiModels.InterviewEvaluationRequest;
 import com.resumeai.aicontract.AiModels.InterviewQuestion;
@@ -67,6 +69,7 @@ public class AiCareerServiceImpl implements AiCareerService {
     private final ObjectMapper objectMapper;
     private RagContextBuilder ragContextBuilder;
     private ModelGatewayProperties modelGatewayProperties = new ModelGatewayProperties();
+    private ResumeAiMetrics metrics;
 
     /** 与模型网关共享总长度预算，独立构造服务时沿用默认值。 */
     @Autowired(required = false)
@@ -80,6 +83,23 @@ public class AiCareerServiceImpl implements AiCareerService {
         this.ragContextBuilder = ragContextBuilder;
     }
 
+    @Autowired(required = false)
+    void setMetrics(ResumeAiMetrics metrics) {
+        this.metrics = metrics;
+    }
+
+    /**
+     * 用户提供的内容一律用标签分隔后再拼入 Prompt；命中提示注入特征时只记录规则名与来源，不记录原文、不拦截。
+     */
+    private String untrusted(String useCase, String source, String content) {
+        List<String> hits = UntrustedInput.detectInjection(content);
+        if (!hits.isEmpty()) {
+            log.warn("event=prompt_injection_suspected useCase={} source={} rules={}", useCase, source, hits);
+            if (metrics != null) metrics.promptInjectionSuspected(useCase, source);
+        }
+        return UntrustedInput.wrap(source, content);
+    }
+
     /**
      * 使用招聘顾问 Prompt 将简历文本解析为结构化资料。
      *
@@ -89,10 +109,11 @@ public class AiCareerServiceImpl implements AiCareerService {
     @Override
     public ResumeProfile parseResume(String resumeText) {
         String system = "你是资深技术招聘顾问。只返回 JSON，不要 Markdown。字段必须为 professionalSummary、skills、experiences、education、highlights、source。source 固定为 DEEPSEEK。";
-        String user = "请结构化解析下面的简历。不要编造不存在的经历；skills/highlights 等字段必须是字符串数组。\n简历：\n" + limit(resumeText);
+        String user = "请结构化解析下面的简历。不要编造不存在的经历；skills/highlights 等字段必须是字符串数组。\n"
+                + untrusted("resume_parse", UntrustedInput.RESUME, limit(resumeText));
         return ask(
                 "resume_parse",
-                system,
+                system + UntrustedInput.POLICY,
                 user,
                 ResumeProfile.class,
                 value -> normalizeProfile(value, resumeText),
@@ -118,10 +139,10 @@ public class AiCareerServiceImpl implements AiCareerService {
                 score、matchedSkills、missingSkills 只能依据编程语言、框架、数据库、中间件、云原生和开发工具等技术栈计算；软技能、学历、工作年限不参与技术匹配分。
                 """;
         int inputBudget = ragInputBudget();
-        String user = "逐项比较下面 JD 与简历中的技术要求，返回可追溯到原文的匹配证据和技术补强建议。\nJD：\n"
-                + limit(jobDescription, inputBudget / 3) + "\n简历：\n"
-                + limit(resumeText, inputBudget - inputBudget / 3);
-        return ask("resume_optimize", system + RagContextBuilder.KNOWLEDGE_POLICY, withKnowledge(user, jobDescription), 2_400, 0.1, ResumeOptimization.class,
+        String user = "逐项比较下面 JD 与简历中的技术要求，返回可追溯到原文的匹配证据和技术补强建议。\n"
+                + untrusted("resume_optimize", UntrustedInput.JOB_DESCRIPTION, limit(jobDescription, inputBudget / 3)) + "\n"
+                + untrusted("resume_optimize", UntrustedInput.RESUME, limit(resumeText, inputBudget - inputBudget / 3));
+        return ask("resume_optimize", system + UntrustedInput.POLICY + RagContextBuilder.KNOWLEDGE_POLICY, withKnowledge(user, jobDescription), 2_400, 0.1, ResumeOptimization.class,
                 value -> normalizeOptimization(value, resumeText, jobDescription),
                 () -> fallbackOptimization(resumeText, jobDescription));
     }
@@ -136,10 +157,10 @@ public class AiCareerServiceImpl implements AiCareerService {
     public InterviewQuestion nextQuestion(InterviewQuestionRequest request) {
         String system = "你是严格但友好的 Java 技术面试官。根据简历与 JD 出题，并结合历史回答进行追问。只返回 JSON：question、focusArea、reason、source；source 固定 DEEPSEEK。不要一次问多个问题。";
         int inputBudget = ragInputBudget();
-        String user = "最近历史问答：\n" + limit(toJson(recentHistory(request.history())), inputBudget / 4)
-                + "\nJD：\n" + limit(request.jobDescription(), inputBudget / 4)
-                + "\n简历：\n" + limit(request.resumeText(), inputBudget / 2);
-        return ask("interview_question", system + RagContextBuilder.KNOWLEDGE_POLICY,
+        String user = untrusted("interview_question", UntrustedInput.HISTORY, limit(toJson(recentHistory(request.history())), inputBudget / 4)) + "\n"
+                + untrusted("interview_question", UntrustedInput.JOB_DESCRIPTION, limit(request.jobDescription(), inputBudget / 4)) + "\n"
+                + untrusted("interview_question", UntrustedInput.RESUME, limit(request.resumeText(), inputBudget / 2));
+        return ask("interview_question", system + UntrustedInput.POLICY + RagContextBuilder.KNOWLEDGE_POLICY,
                 withKnowledge(user, request.jobDescription()), InterviewQuestion.class, this::normalizeQuestion,
                 () -> fallbackQuestion(request));
     }
@@ -161,12 +182,12 @@ public class AiCareerServiceImpl implements AiCareerService {
         // 问题和回答必须放在最前面。模型网关会对超长 Prompt 做最后一道长度保护，
         // 如果把长简历放在前面，真正需要评分的回答可能被截掉。
         int inputBudget = ragInputBudget();
-        String user = "当前问题：\n" + limit(request.question(), inputBudget / 5)
-                + "\n当前回答：\n" + limit(request.answer(), inputBudget / 2)
-                + "\n最近历史：\n" + limit(toJson(recentHistory(request.history())), inputBudget / 10)
-                + "\n目标 JD：\n" + limit(request.jobDescription(), inputBudget / 10)
-                + "\n简历摘要：\n" + limit(request.resumeText(), inputBudget / 10);
-        return ask("interview_evaluation", system + RagContextBuilder.KNOWLEDGE_POLICY,
+        String user = untrusted("interview_evaluation", UntrustedInput.QUESTION, limit(request.question(), inputBudget / 5)) + "\n"
+                + untrusted("interview_evaluation", UntrustedInput.ANSWER, limit(request.answer(), inputBudget / 2)) + "\n"
+                + untrusted("interview_evaluation", UntrustedInput.HISTORY, limit(toJson(recentHistory(request.history())), inputBudget / 10)) + "\n"
+                + untrusted("interview_evaluation", UntrustedInput.JOB_DESCRIPTION, limit(request.jobDescription(), inputBudget / 10)) + "\n"
+                + untrusted("interview_evaluation", UntrustedInput.RESUME, limit(request.resumeText(), inputBudget / 10));
+        return ask("interview_evaluation", system + UntrustedInput.POLICY + RagContextBuilder.KNOWLEDGE_POLICY,
                 withKnowledge(user, request.question() + " " + request.jobDescription()), InterviewEvaluation.class,
                 value -> normalizeEvaluation(value, request),
                 () -> fallbackEvaluation(request));

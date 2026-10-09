@@ -45,6 +45,26 @@ public class ResumeAiMetrics {
                 .increment();
     }
 
+    /** 发送给外部模型前脱敏的个人信息数量（只记类型与数量）。 */
+    public void piiMasked(String useCase, String type, int count) {
+        Counter.builder("resumeai.ai.input.pii_masked")
+                .description("Personal data items masked before calling external model")
+                .tag("use_case", safe(useCase))
+                .tag("type", safe(type))
+                .register(registry)
+                .increment(Math.max(0, count));
+    }
+
+    /** 用户输入命中提示注入特征（只记录不拦截）。 */
+    public void promptInjectionSuspected(String useCase, String source) {
+        Counter.builder("resumeai.ai.input.injection_suspected")
+                .description("User inputs matching prompt injection patterns")
+                .tag("use_case", safe(useCase))
+                .tag("source", safe(source))
+                .register(registry)
+                .increment();
+    }
+
     /** 业务服务调用 AI 服务的结果：success、busy（并发已满）、timeout、failed。 */
     public void aiClientCall(String endpoint, String result, long latencyMs) {
         Counter.builder("resumeai.ai.client.calls")

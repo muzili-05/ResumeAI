@@ -133,6 +133,41 @@ class DefaultModelGatewayTest {
         return properties;
     }
 
+    @Test
+    void deepSeekProviderReceivesMaskedPromptAndMaskingIsCounted() {
+        DeepSeekClient deepSeekClient = mock(DeepSeekClient.class);
+        when(deepSeekClient.chatJsonWithUsage(
+                eq("system"), org.mockito.ArgumentMatchers.anyString(), eq(1200), eq(0.35d)))
+                .thenReturn(Optional.of(new DeepSeekChatResult("{\"source\":\"DEEPSEEK\"}", null)));
+        ModelGatewayProperties properties = defaultProperties();
+        properties.setProvider("deepseek");
+        var registry = new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+        DefaultModelGateway gateway = new DefaultModelGateway(deepSeekClient, properties,
+                Clock.fixed(Instant.parse("2026-07-30T00:00:00Z"), ZoneOffset.UTC),
+                new com.resumeai.observability.ResumeAiMetrics(registry));
+
+        gateway.chatJson(request("<resume_text>\n张三 13812345678 zhangsan@example.com Java 开发\n</resume_text>"));
+
+        ArgumentCaptor<String> userPromptCaptor = ArgumentCaptor.forClass(String.class);
+        verify(deepSeekClient).chatJsonWithUsage(eq("system"), userPromptCaptor.capture(), eq(1200), eq(0.35d));
+        assertThat(userPromptCaptor.getValue())
+                .doesNotContain("13812345678").doesNotContain("zhangsan@example.com")
+                .contains("[手机号]", "[邮箱]", "Java 开发");
+        assertThat(registry.find("resumeai.ai.input.pii_masked").tag("type", "phone").counter().count()).isEqualTo(1.0);
+        assertThat(registry.find("resumeai.ai.model.calls").counter()).isNotNull();
+    }
+
+    @Test
+    void localDemoProviderDoesNotNeedMasking() {
+        DeepSeekClient deepSeekClient = mock(DeepSeekClient.class);
+        ModelGatewayProperties properties = defaultProperties();
+        properties.setProvider("local-demo");
+
+        assertThat(newGateway(deepSeekClient, properties).chatJson(request("13812345678"))).isEmpty();
+        verify(deepSeekClient, never()).chatJsonWithUsage(
+                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(), anyInt(), anyDouble());
+    }
+
     private ModelGatewayRequest request(String userPrompt) {
         return new ModelGatewayRequest("resume_parse", "system", userPrompt, 1200, 0.35);
     }
