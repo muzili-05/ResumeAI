@@ -90,17 +90,13 @@ WHERE r.id=$ResumeId;
         -Dresume_ai -N -e $sql 2>$null
 }
 
-if (-not $PdfPath) {
-    $PdfPath = Get-ChildItem "$PSScriptRoot\..\data\resumes" -Filter *.pdf |
-        Select-Object -First 1 -ExpandProperty FullName
-}
 foreach ($jar in $JarPath, $AiJarPath) {
     if (-not (Test-Path -LiteralPath $jar)) {
         throw "找不到后端 JAR，请先在 backend 目录执行 mvn.cmd -DskipTests package：$jar"
     }
 }
-if (-not $PdfPath -or -not (Test-Path -LiteralPath $PdfPath)) {
-    throw "找不到验收用 PDF，请通过 -PdfPath 指定文件"
+if ($PdfPath -and -not (Test-Path -LiteralPath $PdfPath)) {
+    throw "找不到验收用 PDF：$PdfPath"
 }
 
 Assert-PortFree $AiPort
@@ -112,6 +108,14 @@ New-Item -ItemType Directory -Force -Path $logPath | Out-Null
 $stamp = Get-Date -Format "yyyyMMddHHmmss"
 $username = $null
 $passed = $false
+# 未指定时生成一次性文本 PDF，结束后删除。
+$generatedPdf = $null
+if (-not $PdfPath) {
+    . "$PSScriptRoot\smoke-pdf.ps1"
+    $generatedPdf = Join-Path $logPath "resume-$stamp.pdf"
+    New-SmokePdf $generatedPdf @('Outbox Smoke - Java Backend Engineer', 'Skills: Java, Spring Boot, MySQL, RabbitMQ')
+    $PdfPath = $generatedPdf
+}
 
 try {
     $aiProcess = Start-Process java -ArgumentList @(
@@ -222,5 +226,11 @@ try {
     }
     if ($passed) {
         Get-ChildItem -LiteralPath $logPath -Filter "*-$stamp.*.log" | Remove-Item -Force
+    }
+    if ($generatedPdf) {
+        Remove-Item -LiteralPath $generatedPdf -Force -ErrorAction SilentlyContinue
+    }
+    if (-not (Get-ChildItem -LiteralPath $logPath)) {
+        Remove-Item -LiteralPath $logPath
     }
 }

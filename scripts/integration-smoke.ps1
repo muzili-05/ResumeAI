@@ -1,7 +1,15 @@
+#requires -Version 7.4
+<#
+.SYNOPSIS
+完整接口验收：认证边界、AI 分析、上传解析、缓存、模拟面试、参数校验、跨用户隔离与并发读。
+
+.DESCRIPTION
+面向已运行的本地业务服务（./scripts/run-two-service-local.ps1 启动，默认 8080），不启停进程。
+测试用户使用 e2e_smoke_ 前缀，无论成功失败都在结束时清理；未指定 -PdfPath 时生成临时 PDF。
+#>
 param(
-    [Parameter(Mandatory = $true)][string]$PdfPath,
-    [string]$BaseUrl = 'http://127.0.0.1:8081',
-    [string]$AnalysisUrl = 'http://127.0.0.1:8082',
+    [string]$PdfPath = '',
+    [string]$BaseUrl = 'http://127.0.0.1:8080',
     [string]$RedisContainer = 'resumeai-redis',
     [int]$PollTimeoutSeconds = 90,
     [ValidateRange(1, 200)][int]$ConcurrentRequests = 50
@@ -53,11 +61,11 @@ function Invoke-TimedRequest {
     }
 }
 
-if (-not (Test-Path -LiteralPath $PdfPath -PathType Leaf)) {
+if ($PdfPath -and -not (Test-Path -LiteralPath $PdfPath -PathType Leaf)) {
     throw "PDF does not exist: $PdfPath"
 }
 
-if ([IO.Path]::GetExtension($PdfPath) -ne '.pdf') {
+if ($PdfPath -and [IO.Path]::GetExtension($PdfPath) -ne '.pdf') {
     throw 'PdfPath must point to a .pdf file.'
 }
 
@@ -67,19 +75,34 @@ foreach ($commandName in 'curl.exe', 'docker', 'node') {
     }
 }
 
-$suffix = (Get-Date -Format 'yyyyMMddHHmmss') + (Get-Random -Minimum 100 -Maximum 999)
-$username = "e2e$suffix"
+$suffix = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+$username = "e2e_smoke_$suffix"
+$otherUsername = "e2e_smoke_$($suffix + 1)"
 $password = 'Smoke123456'
 $email = "$username@example.com"
 $jobDescription = 'Java backend intern, Spring Boot, MySQL, Redis, REST API and concurrency.'
 
-Write-Step 'Check Gateway and authentication boundary'
-$gatewayHealth = Invoke-RestMethod -Uri "$BaseUrl/actuator/health"
-Assert-True ($gatewayHealth.status -eq 'UP') 'Gateway health is not UP.'
+Write-Step 'Check business service and authentication boundary'
+$serviceHealth = Invoke-RestMethod -Uri "$BaseUrl/actuator/health"
+Assert-True ($serviceHealth.status -eq 'UP') 'Business service health is not UP.'
 
 $unauthenticatedStatus = [int](curl.exe -sS -o NUL -w '%{http_code}' "$BaseUrl/api/resumes")
 Assert-True ($unauthenticatedStatus -eq 401) "Expected unauthenticated request to return 401, got $unauthenticatedStatus."
 
+$generatedPdf = $null
+if (-not $PdfPath) {
+    . "$PSScriptRoot\smoke-pdf.ps1"
+    $generatedPdf = Join-Path $projectRoot "tmp\integration-smoke-$suffix.pdf"
+    New-Item -ItemType Directory -Force -Path (Split-Path $generatedPdf) | Out-Null
+    New-SmokePdf $generatedPdf @(
+        'Integration Smoke - Java Backend Engineer',
+        'Skills: Java, Spring Boot, MySQL, Redis, REST API',
+        'Built REST APIs with Spring Boot and added Redis cache-aside caching.'
+    )
+    $PdfPath = $generatedPdf
+}
+
+try {
 Write-Step 'Register and log in'
 $registerBody = @{
     username = $username
@@ -99,17 +122,15 @@ Assert-True ([bool]$login.success) 'Login failed.'
 
 $token = $login.data.token
 $headers = @{ Authorization = "Bearer $token" }
-$resumeHealth = Invoke-RestMethod -Uri 'http://127.0.0.1:8080/actuator/health' -Headers $headers
-Assert-True ($resumeHealth.status -eq 'UP') 'Resume Service health is not UP.'
 
-Write-Step 'Check internal Analysis Service and LOCAL_DEMO/DeepSeek response'
+Write-Step 'Check AI analysis through the business service (LOCAL_DEMO/DeepSeek)'
 $analysisBody = @{
     resumeText = 'Java developer with Spring Boot, MySQL and Redis project experience.'
     jobDescription = $jobDescription
 } | ConvertTo-Json
-$analysis = Invoke-RestMethod -Method Post -Uri "$AnalysisUrl/api/analysis/resume/optimize" `
+$analysis = Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/analysis/resume/optimize" `
     -Headers $headers -ContentType 'application/json' -Body $analysisBody
-Assert-True ([bool]$analysis.success) 'Analysis Service request failed.'
+Assert-True ([bool]$analysis.success) 'AI analysis request failed.'
 Assert-True ($analysis.data.score -ge 0 -and $analysis.data.score -le 100) 'Analysis score is outside 0-100.'
 
 Write-Step 'Upload a real PDF and wait for asynchronous parsing'
@@ -175,7 +196,8 @@ $optimizeSecond = Invoke-TimedRequest {
 }
 Assert-True ([bool]$optimizeSecond.Value.success) 'Resume optimization request failed.'
 
-$cacheKeys = @(docker exec $RedisContainer redis-cli --scan --pattern "resumeai:cache:*:$resumeId*")
+$userHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($username))).ToLowerInvariant()
+$cacheKeys = @(docker exec $RedisContainer redis-cli --scan --pattern "resumeai:cache:*:${userHash}:$resumeId*")
 if ($LASTEXITCODE -ne 0) {
     throw 'Unable to inspect Redis cache keys.'
 }
@@ -185,7 +207,9 @@ $cacheEntries = @($cacheKeys | ForEach-Object {
         TTL = [int](docker exec $RedisContainer redis-cli TTL $_)
     }
 })
-Assert-True ($cacheEntries.Count -ge 2) "Expected detail and optimization cache keys, found $($cacheEntries.Count)."
+# LOCAL_DEMO 降级结果按设计不缓存（见 ResumeAnalysisServiceImpl），此时只有详情缓存。
+$expectedCacheKeys = if ($optimizeSecond.Value.data.source -eq 'LOCAL_DEMO') { 1 } else { 2 }
+Assert-True ($cacheEntries.Count -ge $expectedCacheKeys) "Expected $expectedCacheKeys cache keys, found $($cacheEntries.Count)."
 Assert-True (@($cacheEntries | Where-Object { $_.TTL -le 0 }).Count -eq 0) 'One or more cache keys have no positive TTL.'
 
 Write-Step 'Run the mock interview flow'
@@ -218,7 +242,7 @@ $invalidFileStatus = [int](curl.exe -sS -o NUL -w '%{http_code}' -X POST "$BaseU
     -F "file=@$readmePath;type=text/markdown")
 Assert-True ($invalidFileStatus -eq 400) "Expected a non-PDF upload to return 400, got $invalidFileStatus."
 
-$otherUsername = "other$suffix"
+
 $otherRegisterBody = @{
     username = $otherUsername
     password = $password
@@ -305,5 +329,12 @@ $summary = [PSCustomObject]@{
     Concurrency = $loadResult
 }
 
-Write-Host "`nIntegration smoke test passed. Test data remains in the local development database." -ForegroundColor Green
+Write-Host "`nIntegration smoke test passed." -ForegroundColor Green
 $summary | ConvertTo-Json -Depth 8
+} finally {
+    # 两个测试用户及其简历、面试、文件和缓存一律删除。
+    & "$PSScriptRoot\cleanup-smoke-users.ps1" -Usernames $username, $otherUsername
+    if ($generatedPdf) {
+        Remove-Item -LiteralPath $generatedPdf -Force -ErrorAction SilentlyContinue
+    }
+}

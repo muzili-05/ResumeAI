@@ -234,4 +234,7 @@ try {
     if ($passed) {
         Get-ChildItem -LiteralPath $logPath -Filter "*-$stamp.*.log" | Remove-Item -Force
     }
+    if (-not (Get-ChildItem -LiteralPath $logPath)) {
+        Remove-Item -LiteralPath $logPath
+    }
 }
