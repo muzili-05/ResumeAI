@@ -17,6 +17,8 @@ param(
     [int]$AiPort = 18091,
     [int]$TopK = 3,
     [double]$MinHitAt3 = 0.8,
+    # 无关问题允许被召回的数量；超过即说明 rag.min-score 失效（例如更换了 Embedding 模型）。
+    [int]$MaxFalseRecalls = 0,
     [switch]$SkipBuild
 )
 
@@ -144,7 +146,7 @@ try {
         }
     }
 
-    # 无关问题：经过 rag.min-score 过滤后仍返回结果即为误召回，用于评估阈值是否合适。
+    # 无关问题：经过 rag.min-score 过滤后仍返回结果即为误召回。
     $negativeRows = foreach ($item in @($evaluation.negativeQueries)) {
         $results = Search $item.query
         [pscustomobject]@{
@@ -188,13 +190,16 @@ try {
         $misses | ForEach-Object { Write-Host "  [$($_.Id)] 期望 $($_.Expected)，排名 $($_.Rank)，第一条 $($_.Top1)：$($_.Query)" }
     }
     if (@($negativeRows).Count -gt 0) {
-        Write-Host ("无关问题误召回 {0}/{1}，最高分 {2}；正例第一条最低分 {3}。误召回不影响通过判定，用于调整 rag.min-score。" -f $falseRecalls, @($negativeRows).Count, $report.negativeMaxScore, $report.positiveMinTop1Score)
+        Write-Host ("无关问题误召回 {0}/{1}（仅统计过滤后仍返回的结果）；正例第一条最低分 {3}。" -f $falseRecalls, @($negativeRows).Count, $report.negativeMaxScore, $report.positiveMinTop1Score)
     }
     Write-Host ("Hit@1={0:P1}  Hit@3={1:P1}  MRR@3={2:N3}  报告：{3}" -f $hitAt1, $hitAt3, $mrr, $reportPath)
     if ($hitAt3 -lt $MinHitAt3) {
         throw ("Hit@3 {0:P1} 低于阈值 {1:P0}" -f $hitAt3, $MinHitAt3)
     }
-    Write-Host '[PASS] 语义召回达到阈值' -ForegroundColor Green
+    if ($falseRecalls -gt $MaxFalseRecalls) {
+        throw "无关问题误召回 $falseRecalls 个，超过允许的 $MaxFalseRecalls 个，请重新校准 rag.min-score"
+    }
+    Write-Host '[PASS] 语义召回与无关问题过滤均达到阈值' -ForegroundColor Green
 } finally {
     if ($null -ne $aiProcess -and -not $aiProcess.HasExited) {
         Stop-Process -Id $aiProcess.Id

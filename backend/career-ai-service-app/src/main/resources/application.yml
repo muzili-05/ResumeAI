@@ -75,7 +75,8 @@ rag:
   embedding-dimension: ${RAG_EMBEDDING_DIMENSION:1024}
   top-k: ${RAG_TOP_K:5}
   max-search-k: ${RAG_MAX_SEARCH_K:20}
-  min-score: ${RAG_MIN_SCORE:0.15}
+  # bge-m3 校准值：低于该相似度视为无关，不进入 Prompt；换模型后需重新评测。
+  min-score: ${RAG_MIN_SCORE:0.5}
   query-max-length: ${RAG_QUERY_MAX_LENGTH:2000}
   max-context-chars: ${RAG_MAX_CONTEXT_CHARS:2400}
   max-result-content-chars: ${RAG_MAX_RESULT_CONTENT_CHARS:700}
