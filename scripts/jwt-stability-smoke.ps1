@@ -127,6 +127,8 @@ Assert-PortFree $DifferentKeyPort
 
 New-Item -ItemType Directory -Force -Path $logPath | Out-Null
 $stamp = Get-Date -Format "yyyyMMddHHmmss"
+$username = $null
+$passed = $false
 $sharedSecret = New-RandomJwtSecret
 $differentSecret = New-RandomJwtSecret
 $tokenA = $null
@@ -209,6 +211,7 @@ try {
     }
     Assert-True (-not $sensitiveValueLeaked) "临时应用日志未记录完整 JWT 或签名密钥"
 
+    $passed = $true
     [pscustomobject]@{
         Result = "PASSED"
         InstanceA = $instanceAStatus
@@ -224,4 +227,11 @@ try {
     Stop-TestProcess $instanceB
     Stop-TestProcess $restartedA
     Stop-TestProcess $differentKeyInstance
+    # 本轮测试数据一律删除；日志只在失败时保留用于排查。
+    if ($username) {
+        & "$PSScriptRoot\cleanup-smoke-users.ps1" -Usernames $username
+    }
+    if ($passed) {
+        Get-ChildItem -LiteralPath $logPath -Filter "*-$stamp.*.log" | Remove-Item -Force
+    }
 }

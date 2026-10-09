@@ -24,7 +24,7 @@ Set-Location frontend; npm install; npm run dev
 .\scripts\run-two-service-local.ps1 -Action Stop
 ```
 
-加 `-WithWorker` 时额外在 8082 启动简历解析 Worker（与生产 `resume-worker` 角色一致：不提供 `/api`，只消费解析队列），业务服务不再消费；`Status`、`Stop` 会一并处理。脚本默认让 AI 服务使用 `local-demo` 模型并关闭 RAG。需要真实 DeepSeek 或 RAG 时，手动启动两个制品（从 `backend` 目录执行，以便读取项目根目录 `.env`）：
+加 `-WithWorker` 时额外在 8082 启动简历解析 Worker（与生产 `resume-worker` 角色一致：不提供 `/api`，只消费解析队列），业务服务不再消费；`Status`、`Stop` 会一并处理。服务运行时，`.\scripts\e2e-resume-smoke.ps1` 一键回归“注册 → 上传 → 异步解析 → 异步 AI 分析 → 请求 ID 跨服务追踪”，结束时自动删除测试用户、简历、文件与缓存键。脚本默认让 AI 服务使用 `local-demo` 模型并关闭 RAG。需要真实 DeepSeek 或 RAG 时，手动启动两个制品（从 `backend` 目录执行，以便读取项目根目录 `.env`）：
 
 ```powershell
 Set-Location backend

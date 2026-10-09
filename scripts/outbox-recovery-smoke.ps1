@@ -110,6 +110,8 @@ Assert-PortFree $UnavailableRabbitPort
 
 New-Item -ItemType Directory -Force -Path $logPath | Out-Null
 $stamp = Get-Date -Format "yyyyMMddHHmmss"
+$username = $null
+$passed = $false
 
 try {
     $aiProcess = Start-Process java -ArgumentList @(
@@ -203,6 +205,7 @@ try {
     Assert-True ($recoveredState -match "^PARSED\|SENT\|[1-9][0-9]*\|1$") `
         "原事件自动补发并记录发送时间：$recoveredState"
 
+    $passed = $true
     [pscustomobject]@{
         Result = "PASSED"
         ResumeId = $resumeId
@@ -213,4 +216,11 @@ try {
     Stop-TestProcess $badProcess
     Stop-TestProcess $goodProcess
     Stop-TestProcess $aiProcess
+    # 本轮测试数据一律删除；日志只在失败时保留用于排查。
+    if ($username) {
+        & "$PSScriptRoot\cleanup-smoke-users.ps1" -Usernames $username
+    }
+    if ($passed) {
+        Get-ChildItem -LiteralPath $logPath -Filter "*-$stamp.*.log" | Remove-Item -Force
+    }
 }
