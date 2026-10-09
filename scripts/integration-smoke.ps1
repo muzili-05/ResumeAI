@@ -30,8 +30,9 @@ function Assert-True {
     )
 
     if (-not $Condition) {
-        throw $Message
+        throw "验收失败：$Message"
     }
+    Write-Host "[PASS] $Message" -ForegroundColor Green
 }
 
 function Get-ErrorStatus {
@@ -62,16 +63,16 @@ function Invoke-TimedRequest {
 }
 
 if ($PdfPath -and -not (Test-Path -LiteralPath $PdfPath -PathType Leaf)) {
-    throw "PDF does not exist: $PdfPath"
+    throw "找不到验收用 PDF：$PdfPath"
 }
 
 if ($PdfPath -and [IO.Path]::GetExtension($PdfPath) -ne '.pdf') {
-    throw 'PdfPath must point to a .pdf file.'
+    throw '-PdfPath 必须指向 .pdf 文件'
 }
 
 foreach ($commandName in 'curl.exe', 'docker', 'node') {
     if ($null -eq (Get-Command $commandName -ErrorAction SilentlyContinue)) {
-        throw "Required command is unavailable: $commandName"
+        throw "缺少必需命令：$commandName"
     }
 }
 
@@ -82,12 +83,12 @@ $password = 'Smoke123456'
 $email = "$username@example.com"
 $jobDescription = 'Java backend intern, Spring Boot, MySQL, Redis, REST API and concurrency.'
 
-Write-Step 'Check business service and authentication boundary'
+Write-Step '检查业务服务与认证边界'
 $serviceHealth = Invoke-RestMethod -Uri "$BaseUrl/actuator/health"
-Assert-True ($serviceHealth.status -eq 'UP') 'Business service health is not UP.'
+Assert-True ($serviceHealth.status -eq 'UP') '业务服务健康检查为 UP'
 
 $unauthenticatedStatus = [int](curl.exe -sS -o NUL -w '%{http_code}' "$BaseUrl/api/resumes")
-Assert-True ($unauthenticatedStatus -eq 401) "Expected unauthenticated request to return 401, got $unauthenticatedStatus."
+Assert-True ($unauthenticatedStatus -eq 401) "未登录访问返回 401（实际 $unauthenticatedStatus）"
 
 $generatedPdf = $null
 if (-not $PdfPath) {
@@ -103,7 +104,7 @@ if (-not $PdfPath) {
 }
 
 try {
-Write-Step 'Register and log in'
+Write-Step '注册并登录'
 $registerBody = @{
     username = $username
     password = $password
@@ -112,39 +113,39 @@ $registerBody = @{
 
 $register = Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/auth/register" `
     -ContentType 'application/json' -Body $registerBody
-Assert-True ([bool]$register.success) 'Registration failed.'
-Assert-True (-not [string]::IsNullOrWhiteSpace($register.data.token)) 'Registration did not return a JWT.'
+Assert-True ([bool]$register.success) '注册成功'
+Assert-True (-not [string]::IsNullOrWhiteSpace($register.data.token)) '注册返回 JWT'
 
 $loginBody = @{ username = $username; password = $password } | ConvertTo-Json
 $login = Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/auth/login" `
     -ContentType 'application/json' -Body $loginBody
-Assert-True ([bool]$login.success) 'Login failed.'
+Assert-True ([bool]$login.success) '登录成功'
 
 $token = $login.data.token
 $headers = @{ Authorization = "Bearer $token" }
 
-Write-Step 'Check AI analysis through the business service (LOCAL_DEMO/DeepSeek)'
+Write-Step '经业务服务调用 AI 分析（LOCAL_DEMO 或 DeepSeek）'
 $analysisBody = @{
     resumeText = 'Java developer with Spring Boot, MySQL and Redis project experience.'
     jobDescription = $jobDescription
 } | ConvertTo-Json
 $analysis = Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/analysis/resume/optimize" `
     -Headers $headers -ContentType 'application/json' -Body $analysisBody
-Assert-True ([bool]$analysis.success) 'AI analysis request failed.'
-Assert-True ($analysis.data.score -ge 0 -and $analysis.data.score -le 100) 'Analysis score is outside 0-100.'
+Assert-True ([bool]$analysis.success) 'AI 分析请求成功'
+Assert-True ($analysis.data.score -ge 0 -and $analysis.data.score -le 100) '分析得分在 0–100 之间'
 
-Write-Step 'Upload a real PDF and wait for asynchronous parsing'
+Write-Step '上传 PDF 并等待异步解析'
 $uploadRaw = curl.exe -sS -X POST "$BaseUrl/api/resumes/upload" `
     -H "Authorization: Bearer $token" `
     -F "file=@$PdfPath;type=application/pdf"
 if ($LASTEXITCODE -ne 0) {
-    throw "PDF upload failed with curl exit code $LASTEXITCODE."
+    throw "验收失败：PDF 上传时 curl 退出码 $LASTEXITCODE"
 }
 
 $upload = $uploadRaw | ConvertFrom-Json
-Assert-True ([bool]$upload.success) "PDF upload failed: $($upload.message)"
+Assert-True ([bool]$upload.success) "PDF 上传成功（$($upload.message)）"
 $resumeId = [long]$upload.data.id
-Assert-True ($resumeId -gt 0) 'Upload did not return a valid resume id.'
+Assert-True ($resumeId -gt 0) '上传返回有效的简历 ID'
 
 $deadline = (Get-Date).AddSeconds($PollTimeoutSeconds)
 $finalStatus = $upload.data.status
@@ -160,11 +161,11 @@ do {
     if ($null -ne $item) {
         $finalStatus = $item.status
         if ($finalStatus -ne $lastPrintedStatus) {
-            Write-Host "Resume $resumeId status: $finalStatus"
+            Write-Host "简历 $resumeId 状态：$finalStatus"
             $lastPrintedStatus = $finalStatus
         }
         if ($finalStatus -eq 'FAILED') {
-            throw "Resume parsing failed: $($item.errorMessage)"
+            throw "验收失败：简历解析失败：$($item.errorMessage)"
         }
     }
 
@@ -173,17 +174,17 @@ do {
     }
 } while ($finalStatus -ne 'PARSED' -and (Get-Date) -lt $deadline)
 
-Assert-True ($finalStatus -eq 'PARSED') "Resume parsing timed out with status $finalStatus."
+Assert-True ($finalStatus -eq 'PARSED') "简历解析完成（最终状态 $finalStatus）"
 
-Write-Step 'Verify detail and optimization Cache-Aside behavior'
+Write-Step '验证详情与优化结果的 Cache-Aside 缓存'
 $detailFirst = Invoke-TimedRequest {
     Invoke-RestMethod -Uri "$BaseUrl/api/resumes/$resumeId" -Headers $headers
 }
 $detailSecond = Invoke-TimedRequest {
     Invoke-RestMethod -Uri "$BaseUrl/api/resumes/$resumeId" -Headers $headers
 }
-Assert-True ([bool]$detailSecond.Value.success) 'Resume detail request failed.'
-Assert-True (-not [string]::IsNullOrWhiteSpace($detailSecond.Value.data.extractedText)) 'Parsed resume text is empty.'
+Assert-True ([bool]$detailSecond.Value.success) '简历详情请求成功'
+Assert-True (-not [string]::IsNullOrWhiteSpace($detailSecond.Value.data.extractedText)) '解析文本非空'
 
 $optimizeBody = @{ jobDescription = $jobDescription } | ConvertTo-Json
 $optimizeFirst = Invoke-TimedRequest {
@@ -194,12 +195,12 @@ $optimizeSecond = Invoke-TimedRequest {
     Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/resumes/$resumeId/optimize" `
         -Headers $headers -ContentType 'application/json' -Body $optimizeBody
 }
-Assert-True ([bool]$optimizeSecond.Value.success) 'Resume optimization request failed.'
+Assert-True ([bool]$optimizeSecond.Value.success) '简历优化请求成功'
 
 $userHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($username))).ToLowerInvariant()
 $cacheKeys = @(docker exec $RedisContainer redis-cli --scan --pattern "resumeai:cache:*:${userHash}:$resumeId*")
 if ($LASTEXITCODE -ne 0) {
-    throw 'Unable to inspect Redis cache keys.'
+    throw '验收失败：无法读取 Redis 缓存键'
 }
 $cacheEntries = @($cacheKeys | ForEach-Object {
     [PSCustomObject]@{
@@ -209,14 +210,14 @@ $cacheEntries = @($cacheKeys | ForEach-Object {
 })
 # LOCAL_DEMO 降级结果按设计不缓存（见 ResumeAnalysisServiceImpl），此时只有详情缓存。
 $expectedCacheKeys = if ($optimizeSecond.Value.data.source -eq 'LOCAL_DEMO') { 1 } else { 2 }
-Assert-True ($cacheEntries.Count -ge $expectedCacheKeys) "Expected $expectedCacheKeys cache keys, found $($cacheEntries.Count)."
-Assert-True (@($cacheEntries | Where-Object { $_.TTL -le 0 }).Count -eq 0) 'One or more cache keys have no positive TTL.'
+Assert-True ($cacheEntries.Count -ge $expectedCacheKeys) "缓存键数量达到 $expectedCacheKeys 个（实际 $($cacheEntries.Count)）"
+Assert-True (@($cacheEntries | Where-Object { $_.TTL -le 0 }).Count -eq 0) '所有缓存键都设置了过期时间'
 
-Write-Step 'Run the mock interview flow'
+Write-Step '模拟面试流程'
 $startBody = @{ resumeId = $resumeId; jobDescription = $jobDescription } | ConvertTo-Json
 $session = Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/interviews/sessions" `
     -Headers $headers -ContentType 'application/json' -Body $startBody
-Assert-True ($session.data.status -eq 'ACTIVE') 'Interview session did not start as ACTIVE.'
+Assert-True ($session.data.status -eq 'ACTIVE') '面试会话以 ACTIVE 开始'
 $sessionId = [long]$session.data.id
 
 $answerBody = @{
@@ -224,23 +225,23 @@ $answerBody = @{
 } | ConvertTo-Json
 $answered = Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/interviews/sessions/$sessionId/answers" `
     -Headers $headers -ContentType 'application/json' -Body $answerBody
-Assert-True (@($answered.data.turns).Count -eq 1) 'The first interview answer was not persisted.'
+Assert-True (@($answered.data.turns).Count -eq 1) '第一轮回答已保存'
 
 $finished = Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/interviews/sessions/$sessionId/finish" `
     -Headers $headers
-Assert-True ($finished.data.status -eq 'COMPLETED') 'Interview session was not completed.'
+Assert-True ($finished.data.status -eq 'COMPLETED') '面试会话已结束（COMPLETED）'
 
-Write-Step 'Check validation and cross-user data isolation'
+Write-Step '参数校验与跨用户数据隔离'
 $oversizedPageStatus = Get-ErrorStatus {
     Invoke-RestMethod -Uri "$BaseUrl/api/resumes?page=1&size=51" -Headers $headers
 }
-Assert-True ($oversizedPageStatus -eq 400) "Expected size=51 to return 400, got $oversizedPageStatus."
+Assert-True ($oversizedPageStatus -eq 400) "分页 size=51 返回 400（实际 $oversizedPageStatus）"
 
 $readmePath = Join-Path $projectRoot 'README.md'
 $invalidFileStatus = [int](curl.exe -sS -o NUL -w '%{http_code}' -X POST "$BaseUrl/api/resumes/upload" `
     -H "Authorization: Bearer $token" `
     -F "file=@$readmePath;type=text/markdown")
-Assert-True ($invalidFileStatus -eq 400) "Expected a non-PDF upload to return 400, got $invalidFileStatus."
+Assert-True ($invalidFileStatus -eq 400) "上传非 PDF 返回 400（实际 $invalidFileStatus）"
 
 
 $otherRegisterBody = @{
@@ -258,10 +259,10 @@ $crossResumeStatus = Get-ErrorStatus {
 $crossSessionStatus = Get-ErrorStatus {
     Invoke-RestMethod -Uri "$BaseUrl/api/interviews/sessions/$sessionId" -Headers $otherHeaders
 }
-Assert-True ($crossResumeStatus -eq 404) "Expected cross-user resume access to return 404, got $crossResumeStatus."
-Assert-True ($crossSessionStatus -eq 404) "Expected cross-user interview access to return 404, got $crossSessionStatus."
+Assert-True ($crossResumeStatus -eq 404) "其他用户读取简历返回 404（实际 $crossResumeStatus）"
+Assert-True ($crossSessionStatus -eq 404) "其他用户读取面试返回 404（实际 $crossSessionStatus）"
 
-Write-Step "Run $ConcurrentRequests concurrent cached detail requests"
+Write-Step "并发读取已缓存的详情 $ConcurrentRequests 次"
 $env:RESUMEAI_LOAD_TOKEN = $token
 $env:RESUMEAI_LOAD_URL = "$BaseUrl/api/resumes/$resumeId"
 $env:RESUMEAI_LOAD_COUNT = [string]$ConcurrentRequests
@@ -296,7 +297,7 @@ Promise.all(Array.from({ length: count }, async () => {
 '@
     $loadRaw = node -e $nodeScript
     if ($LASTEXITCODE -ne 0) {
-        throw "Concurrent request check failed with exit code $LASTEXITCODE."
+        throw "验收失败：并发检查退出码 $LASTEXITCODE"
     }
     $loadResult = $loadRaw | ConvertFrom-Json
 } finally {
@@ -304,7 +305,7 @@ Promise.all(Array.from({ length: count }, async () => {
     Remove-Item Env:RESUMEAI_LOAD_URL -ErrorAction SilentlyContinue
     Remove-Item Env:RESUMEAI_LOAD_COUNT -ErrorAction SilentlyContinue
 }
-Assert-True ($loadResult.failed -eq 0) "$($loadResult.failed) concurrent requests failed."
+Assert-True ($loadResult.failed -eq 0) "并发请求全部成功（失败 $($loadResult.failed) 个）"
 
 $summary = [PSCustomObject]@{
     Username = $username
@@ -329,7 +330,7 @@ $summary = [PSCustomObject]@{
     Concurrency = $loadResult
 }
 
-Write-Host "`nIntegration smoke test passed." -ForegroundColor Green
+Write-Host "`n完整接口验收通过" -ForegroundColor Green
 $summary | ConvertTo-Json -Depth 8
 } finally {
     # 两个测试用户及其简历、面试、文件和缓存一律删除。
