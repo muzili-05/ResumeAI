@@ -11,7 +11,11 @@ param(
     [ValidateSet("Auto", "Require", "Skip")]
     [string]$RagSemantic = "Auto",
     [string]$RagQdrantUrl = "http://127.0.0.1:6333",
-    [string]$RagOllamaUrl = "http://127.0.0.1:11434"
+    [string]$RagOllamaUrl = "http://127.0.0.1:11434",
+    # 端到端回归（e2e-resume-smoke.ps1）：Auto 在本地业务服务健康时运行，否则跳过；Require 不可用即失败；Skip 不运行。
+    [ValidateSet("Auto", "Require", "Skip")]
+    [string]$E2E = "Auto",
+    [string]$E2EBaseUrl = "http://127.0.0.1:8080"
 )
 
 $ErrorActionPreference = "Stop"
@@ -59,6 +63,18 @@ if ($RagSemantic -ne "Skip") {
         throw "RAG semantic evaluation required but Qdrant ($RagQdrantUrl) or Ollama bge-m3 ($RagOllamaUrl) is unavailable"
     } else {
         Write-Host "== RAG semantic evaluation: SKIPPED (Qdrant or Ollama bge-m3 unavailable; run docker compose --profile rag up -d) ==" -ForegroundColor Yellow
+    }
+}
+
+if ($E2E -ne "Skip") {
+    $e2eReady = try { (Invoke-RestMethod "$E2EBaseUrl/actuator/health" -TimeoutSec 3).status -eq "UP" } catch { $false }
+    if ($e2eReady) {
+        Write-Host "== end-to-end resume smoke ==" -ForegroundColor Cyan
+        & (Join-Path $PSScriptRoot "e2e-resume-smoke.ps1") -BaseUrl $E2EBaseUrl
+    } elseif ($E2E -eq "Require") {
+        throw "End-to-end smoke required but business service ($E2EBaseUrl) is not healthy"
+    } else {
+        Write-Host "== end-to-end resume smoke: SKIPPED (start with .\scripts\run-two-service-local.ps1 -WithWorker) ==" -ForegroundColor Yellow
     }
 }
 

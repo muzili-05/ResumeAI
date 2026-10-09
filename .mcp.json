@@ -7,7 +7,7 @@
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        "D:\\MyJobSpark\\careerpilot-agent\\tools\\resumeai-dev-mcp\\run.ps1"
+        "tools\\resumeai-dev-mcp\\run.ps1"
       ]
     }
   }

@@ -1,0 +1,13 @@
+# 仓库内统一以 LF 存储和检出，覆盖各自机器的 core.autocrlf，避免整文件换行差异。
+# Java、PowerShell 7/5.1、Maven、Node 与容器内的 sh 均可直接处理 LF。
+* text=auto eol=lf
+
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.jar binary
+*.woff binary
+*.woff2 binary

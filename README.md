@@ -49,7 +49,7 @@ Set-Location tools\resumeai-dev-mcp
 .\build.ps1
 ```
 
-重新打开 Claude Code 后即可加载 `resumeai-dev`。MCP 默认只访问当前项目目录，不执行任意 Shell 或任意 SQL；数据库工具需要额外通过环境变量提供测试库连接信息。
+重新打开 Claude Code 后即可加载 `resumeai-dev`。`.mcp.json` 使用相对路径，需要在项目根目录（`careerpilot-agent`）启动 Claude Code，换机器无需修改。MCP 默认只访问当前项目目录，不执行任意 Shell 或任意 SQL；数据库工具需要额外通过环境变量提供测试库连接信息。
 
 ## 文档入口
 
