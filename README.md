@@ -36,9 +36,9 @@ $env:AI_SERVICE_BASE_URL = "http://localhost:8081"
 java -jar career-service-app/target/career-service-app-0.0.1-SNAPSHOT.jar
 ```
 
-需要真实 RAG 时，用 `docker compose --profile rag up -d` 额外启动常驻的 Qdrant 与 Ollama（Ollama 镜像约 4.9 GB，`bge-m3` 模型约 1.2 GB），语义召回评测见 [RAG 文档](docs/rag-design-and-usage.md#真实模型语义评测)。
+需要真实 RAG 时，用 `docker compose --profile rag up -d` 额外启动常驻的 Qdrant 与 Ollama（Ollama 镜像约 4.9 GB，`bge-m3` 模型约 1.2 GB）。
 
-服务依赖、环境变量和生产部署见 [部署文档](docs/production-deployment.md)。首次启动由 Flyway 自动迁移数据库。模块划分见[两服务阶段二完善方案](docs/microservices-phase2-plan.md)。
+环境变量模板见 `.env.example` 和 `.env.prod.example`。首次启动由 Flyway 自动迁移数据库。
 
 ## 本地开发 MCP
 
@@ -49,17 +49,4 @@ Set-Location tools\resumeai-dev-mcp
 .\build.ps1
 ```
 
-重新打开 Claude Code 后即可加载 `resumeai-dev`。`.mcp.json` 使用相对路径，需要在项目根目录（`careerpilot-agent`）启动 Claude Code，换机器无需修改。MCP 默认只访问当前项目目录，不执行任意 Shell 或任意 SQL；数据库工具需要额外通过环境变量提供测试库连接信息。
-
-## 文档入口
-
-- [Agent 学习路线（项目实现与业界资料对照）](docs/agent-learning-roadmap.md)
-- [RAG 切片、知识库导入与验证方案](docs/rag-design-and-usage.md)
-- [业务逻辑](docs/business-logic.md)
-- [接口文档](docs/api-reference.md)
-- [项目讲解与面试准备](docs/resumeai-project-guide.md)
-- [面试项目完整讲解](docs/interview-project-guide.md)
-- [架构说明](docs/architecture.md)
-- [面试展示版收敛方案](docs/interview-edition-simplification-plan.md)
-
-旧 Agent 试验材料仅保留为历史记录，位于 `docs/archive/agent-experiment/`，不代表当前功能。
+重新打开 Claude Code 后即可加载 `resumeai-dev`。`.mcp.json` 使用相对路径，需要在仓库根目录启动 Claude Code，换机器无需修改。MCP 默认只访问当前项目目录，不执行任意 Shell 或任意 SQL；数据库工具需要额外通过环境变量提供测试库连接信息。

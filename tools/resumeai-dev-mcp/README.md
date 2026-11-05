@@ -39,8 +39,8 @@ target/resumeai-dev-mcp-0.1.0-SNAPSHOT.jar
 ## 本地环境变量
 
 ```powershell
-$env:MCP_PROJECT_ROOT = 'D:\MyJobSpark\careerpilot-agent'
-$env:MCP_LOG_ROOT = 'D:\MyJobSpark\careerpilot-agent\backend\logs'
+$env:MCP_PROJECT_ROOT = 'D:\ResumeAI'
+$env:MCP_LOG_ROOT = 'D:\ResumeAI\backend\logs'
 $env:MCP_DB_URL = 'jdbc:mysql://127.0.0.1:3306/resume_ai?useUnicode=true&characterEncoding=utf8mb4&serverTimezone=Asia/Shanghai'
 $env:MCP_DB_USER = 'resumeai_mcp_readonly'
 $env:MCP_DB_PASSWORD = '<set-locally-and-do-not-commit>'
@@ -59,11 +59,11 @@ $env:MCP_DB_PASSWORD = '<set-locally-and-do-not-commit>'
       "command": "java",
       "args": [
         "-jar",
-        "D:\\MyJobSpark\\careerpilot-agent\\tools\\resumeai-dev-mcp\\target\\resumeai-dev-mcp-0.1.0-SNAPSHOT.jar"
+        "D:\\ResumeAI\\tools\\resumeai-dev-mcp\\target\\resumeai-dev-mcp-0.1.0-SNAPSHOT.jar"
       ],
       "env": {
-        "MCP_PROJECT_ROOT": "D:\\MyJobSpark\\careerpilot-agent",
-        "MCP_LOG_ROOT": "D:\\MyJobSpark\\careerpilot-agent\\backend\\logs"
+        "MCP_PROJECT_ROOT": "D:\\ResumeAI",
+        "MCP_LOG_ROOT": "D:\\ResumeAI\\backend\\logs"
       }
     }
   }
@@ -73,7 +73,7 @@ $env:MCP_DB_PASSWORD = '<set-locally-and-do-not-commit>'
 也可以使用命令：
 
 ```powershell
-claude mcp add resumeai-dev -- java -jar D:\MyJobSpark\careerpilot-agent\tools\resumeai-dev-mcp\target\resumeai-dev-mcp-0.1.0-SNAPSHOT.jar
+claude mcp add resumeai-dev -- java -jar D:\ResumeAI\tools\resumeai-dev-mcp\target\resumeai-dev-mcp-0.1.0-SNAPSHOT.jar
 ```
 
 ## 协议验证

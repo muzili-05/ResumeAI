@@ -62,10 +62,9 @@ jobs:
           test -n "$DEPLOY_HOST" -a -n "$DEPLOY_USER" -a -n "$DEPLOY_KEY"
           install -m 600 /dev/null deploy_key
           printf '%s\n' "$DEPLOY_KEY" > deploy_key
-          # The repository root contains several projects.  Publish only the
-          # ResumeAI project and make its files the release root.
-          tar -czf release.tar.gz -C careerpilot-agent .
-          scp -i deploy_key -o StrictHostKeyChecking=accept-new release.tar.gz "$DEPLOY_USER@$DEPLOY_HOST:/tmp/resumeai-release.tar.gz"
+          # deploy_key sits in the checkout; it must never enter the release archive.
+          tar -czf /tmp/release.tar.gz --exclude=.git --exclude=deploy_key .
+          scp -i deploy_key -o StrictHostKeyChecking=accept-new /tmp/release.tar.gz "$DEPLOY_USER@$DEPLOY_HOST:/tmp/resumeai-release.tar.gz"
           ssh -i deploy_key "$DEPLOY_USER@$DEPLOY_HOST" 'set -eu
             cd /opt/careerpilot
             release_id=$(date +%Y%m%d%H%M%S)

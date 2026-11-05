@@ -1,0 +1,37 @@
+# Java / Spring Boot
+backend/target/
+backend/*/target/
+backend/data/
+*.log
+*.pid
+
+# Node / Vue
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+frontend/*.js
+frontend/*.d.ts
+frontend/*.tsbuildinfo
+!frontend/eslint.config.js
+frontend/src/**/*.js
+frontend/src/**/*.d.ts
+frontend/src/**/*.tsbuildinfo
+!frontend/src/auto-imports.d.ts
+!frontend/src/components.d.ts
+
+# Local IDE files
+.idea/
+*.iml
+.vscode/
+
+# Local environment overrides
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Local docs, test data, generated resumes and smoke-test artifacts
+/docs/
+/.verification/
+/output/
+/tmp/
