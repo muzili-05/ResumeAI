@@ -82,21 +82,12 @@ public class AiCareerServiceImpl implements AiCareerService {
             4. 上一题得分 60 及以上时，沿“原理 → 为什么这么选 → 出故障会怎样”往深一层问，或者换下一个话题。
             5. 不重复历史里已经问过的话题和问法。
             6. 难度按校招：问常见原理和候选人自己项目里的做法，不问源码细节和调优参数。
-            基础题范围（只选简历或 JD 里出现过的技术）：
-            - Java：面向对象三大特性、ArrayList 与 LinkedList、HashMap、线程池、synchronized 与 volatile、死锁、垃圾回收
-            - Spring：IoC 与 Bean 生命周期、AOP、自动配置、事务传播与失效、Filter 与 Interceptor、Spring Security 过滤链
-            - MySQL：索引与索引失效、慢查询排查、事务 ACID 与隔离级别
-            - Redis：数据类型、持久化、缓存击穿穿透雪崩、分布式锁
-            - RabbitMQ：消息丢失、重复消费与幂等、死信队列、消息堆积
-            - 网络：TCP 与 UDP、三次握手、HTTP 与 WebSocket、SSE
-            - 前端：Vue 解决的问题、组件通信、响应式原理、生命周期、状态管理
-            - AI 应用：RAG 流程、幻觉、提示词注入、Token 预算、流式输出
-            - 工程：Git 冲突、revert 与 reset、Docker 基本使用
             只返回 JSON：question、focusArea、reason、source；source 固定 DEEPSEEK。
             """;
 
     private final ModelGateway modelGateway;
     private final ObjectMapper objectMapper;
+    private final InterviewQuestionBank questionBank = InterviewQuestionBank.load();
     private RagContextBuilder ragContextBuilder;
     private ModelGatewayProperties modelGatewayProperties = new ModelGatewayProperties();
     private ResumeAiMetrics metrics;
@@ -189,7 +180,7 @@ public class AiCareerServiceImpl implements AiCareerService {
      */
     @Override
     public InterviewQuestion nextQuestion(InterviewQuestionRequest request) {
-        String system = INTERVIEW_QUESTION_PROMPT + questionStage(safeHistory(request.history()).size());
+        String system = INTERVIEW_QUESTION_PROMPT + questionStage(request);
         int inputBudget = ragInputBudget();
         String user = untrusted("interview_question", UntrustedInput.HISTORY, limit(toJson(recentHistory(request.history())), inputBudget / 4)) + "\n"
                 + untrusted("interview_question", UntrustedInput.JOB_DESCRIPTION, limit(request.jobDescription(), inputBudget / 4)) + "\n"
@@ -199,15 +190,19 @@ public class AiCareerServiceImpl implements AiCareerService {
                 () -> fallbackQuestion(request));
     }
 
-    /** 按已答题数给出本题阶段：先自我介绍，再深挖项目，最后问和项目相关的基础题。 */
-    private String questionStage(int answered) {
+    /** 按已答题数给出本题阶段：先自我介绍，再深挖项目，最后从题库里选和项目相关的基础题。 */
+    private String questionStage(InterviewQuestionRequest request) {
+        int answered = safeHistory(request.history()).size();
         String stage;
         if (answered == 0) {
             stage = "开场。请候选人做简短的自我介绍，不问技术细节。";
         } else if (answered <= 2) {
             stage = "项目深挖。从简历项目里挑一个核心流程，让候选人讲自己怎么做的；上一题已在问项目时按规则 3、4 追问。";
         } else {
-            stage = "基础知识。从基础题范围里选一个和前面项目话题相关的知识点问原理（例如项目用了 JWT 就问 Filter 与 Interceptor）；上一题回答含糊时按规则 3 追问。";
+            // 题库只在基础题阶段给出，前两个阶段不占输入预算。
+            stage = "基础知识。从下面的候选题里选一道历史里没问过的，换成口语问法，可以结合候选人的项目来问；"
+                    + "上一题是基础题且得分 60 及以上时，换一个不同分组的题；上一题回答含糊时按规则 3 追问。\n候选题：\n"
+                    + questionBank.candidates(request.resumeText(), request.jobDescription());
         }
         return "本题是第 " + (answered + 1) + " 题，阶段：" + stage + "\n";
     }
