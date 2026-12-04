@@ -8,7 +8,7 @@ import com.resumeai.aicontract.AiModels.ResumeOptimization;
 import com.resumeai.aicontract.AiModels.ResumeProfile;
 
 /**
- * Exposes the AI capabilities used by the resume and interview domains.
+ * 向简历和模拟面试模块提供 AI 能力。
  */
 public interface AiCareerService {
     /**

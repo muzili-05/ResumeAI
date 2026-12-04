@@ -39,7 +39,7 @@ public class OutboxTerminalFailureHandler {
         String errorMessage = "解析任务多次发送失败，请稍后重新上传";
         if (resumeMapper.markProcessingFailed(resume.getId(), errorMessage, LocalDateTime.now()) > 0) {
             cacheInvalidator.evictDetailAfterCommit(resume.getOwnerUsername(), resume.getId());
-            log.error("event=outbox_terminal_failure eventId={} resumeId={}",
+            log.error("Outbox 事件重试耗尽，简历标记为失败：event=outbox_terminal_failure eventId={} resumeId={}",
                     event.getEventId(), event.getAggregateId());
         }
     }

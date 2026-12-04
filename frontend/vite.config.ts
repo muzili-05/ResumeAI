@@ -12,6 +12,8 @@ export default defineConfig(({ command }) => ({
     importElementStyles: true,
   }),
   server: {
+    // 本机访问 IPv6 回环地址会被拦截，固定监听 IPv4。
+    host: '127.0.0.1',
     port: 5173,
     proxy: {
       '/api': {

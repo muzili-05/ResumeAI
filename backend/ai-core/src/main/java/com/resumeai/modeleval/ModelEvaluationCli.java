@@ -5,6 +5,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.resumeai.modelgateway.deepseek.DeepSeekClient;
 import com.resumeai.analysis.service.impl.AiCareerServiceImpl;
 import com.resumeai.modelgateway.DefaultModelGateway;
+import com.resumeai.modelgateway.ModelGateway;
 import com.resumeai.modelgateway.ModelGatewayProperties;
 
 import java.io.IOException;
@@ -15,6 +16,7 @@ import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 
 /**
  * A6 固定评测命令行入口。
@@ -38,6 +40,26 @@ public final class ModelEvaluationCli {
             throw new IllegalStateException("DEEPSEEK_API_KEY is empty; cannot run real provider evaluation.");
         }
         ModelEvaluationDataset dataset = adaptDataset(loadDataset(options.datasetPath()), options);
+        ModelEvaluationReport report = new ModelEvaluationRunner(careerService(options), Clock.systemUTC()).run(dataset);
+        writeJson(options.outputPath(), Map.of(
+                "blocked", false,
+                "provider", options.provider(),
+                "modelName", options.modelName(),
+                "report", report
+        ));
+        if (!report.passed() && options.failOnEvaluationFailure()) {
+            throw new IllegalStateException("Model evaluation failed: passedCases="
+                    + report.passedCases() + "/" + report.totalCases());
+        }
+    }
+
+    /** 按命令行参数组装不依赖 Spring 容器、不接 RAG 的 AI 分析服务，供各评测入口共用。 */
+    static AiCareerServiceImpl careerService(CliOptions options) {
+        return careerService(options, UnaryOperator.identity());
+    }
+
+    /** 同上，wrapGateway 可以包一层网关，评测用它截下模型原始返回。 */
+    static AiCareerServiceImpl careerService(CliOptions options, UnaryOperator<ModelGateway> wrapGateway) {
         ModelGatewayProperties properties = new ModelGatewayProperties();
         properties.setProvider(options.provider());
         properties.setModelName(options.modelName());
@@ -53,18 +75,10 @@ public final class ModelEvaluationCli {
                 options.timeoutSeconds()
         );
         DefaultModelGateway gateway = new DefaultModelGateway(deepSeekClient, properties, Clock.systemUTC());
-        AiCareerServiceImpl aiCareerService = new AiCareerServiceImpl(gateway, OBJECT_MAPPER);
-        ModelEvaluationReport report = new ModelEvaluationRunner(aiCareerService, Clock.systemUTC()).run(dataset);
-        writeJson(options.outputPath(), Map.of(
-                "blocked", false,
-                "provider", options.provider(),
-                "modelName", options.modelName(),
-                "report", report
-        ));
-        if (!report.passed() && options.failOnEvaluationFailure()) {
-            throw new IllegalStateException("Model evaluation failed: passedCases="
-                    + report.passedCases() + "/" + report.totalCases());
-        }
+        AiCareerServiceImpl service = new AiCareerServiceImpl(wrapGateway.apply(gateway), OBJECT_MAPPER);
+        // 网关和服务各持一份配置时，服务内的输入预算会停在默认值，必须共用同一份。
+        service.setModelGatewayProperties(properties);
+        return service;
     }
 
     private static ModelEvaluationDataset loadDataset(Path path) throws IOException {
@@ -169,7 +183,7 @@ public final class ModelEvaluationCli {
                     value(values, "api-key", System.getenv().getOrDefault("DEEPSEEK_API_KEY", "")),
                     value(values, "base-url", "https://api.deepseek.com"),
                     intValue(values, "timeout-seconds", 30),
-                    intValue(values, "max-prompt-chars", 8_000),
+                    intValue(values, "max-prompt-chars", 16_000),
                     longValue(values, "input-price-micros-per-1k", 0),
                     longValue(values, "output-price-micros-per-1k", 0),
                     value(values, "cost-currency", "USD"),

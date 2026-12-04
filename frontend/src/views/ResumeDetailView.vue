@@ -2,7 +2,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { ArrowLeft, Loading } from '@element-plus/icons-vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getResume } from '../api/resume'
+import { getResume , reparseResume } from '../api/resume'
+import { getErrorMessage } from '../api/errors'
 import type { ResumeDetail } from '../api/types'
 import { formatDate, parseResumeProfile, statusLabel, statusType } from '../utils/resume'
 import { ROUTE_NAMES } from '../router'
@@ -11,6 +12,7 @@ import { useResumePolling } from '../composables/useResumePolling'
 const route = useRoute()
 const router = useRouter()
 const resume = ref<ResumeDetail | null>(null)
+const reparsing = ref(false)
 
 const resumeId = computed(() => Number(route.params.id))
 const validResumeId = computed(() => Number.isSafeInteger(resumeId.value) && resumeId.value > 0)
@@ -24,6 +26,22 @@ const { loading, loadError, load, cancel } = useResumePolling({
   shouldPoll: () => resume.value?.status === 'PROCESSING',
   errorMessage: '简历详情加载失败，请稍后重试',
 })
+
+async function reparse() : Promise<void> {
+  if(reparsing.value) return
+  
+  reparsing.value = true
+  try {
+    await reparseResume(resumeId.value)
+    await loadResume()
+  } catch (error : unknown) {
+    const message = getErrorMessage(error)
+    ElMessage.error(`重新解析失败：${message}`)
+  } finally {
+    reparsing.value = false
+  }
+ 
+}
 
 async function loadResume(showLoading = true) {
   if (!validResumeId.value) {
@@ -107,7 +125,10 @@ onMounted(() => void loadResume())
           title="解析失败"
           :sub-title="resume.errorMessage || '请检查 PDF 内容后重新上传'"
         >
-          <template #extra><el-button type="primary" @click="goBack">返回列表</el-button></template>
+          <template #extra>
+            <el-button type="primary" :loading="reparsing" @click="reparse">重新解析简历</el-button>
+            <el-button @click="goBack">返回列表</el-button>
+          </template>
         </el-result>
       </section>
 
@@ -159,7 +180,11 @@ onMounted(() => void loadResume())
           </div>
           <el-button type="primary" @click="goToOptimize">进入 JD 优化</el-button>
         </section>
+
+      
+
       </template>
+      
 
       <el-alert
         v-else

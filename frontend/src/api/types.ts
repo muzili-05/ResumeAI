@@ -29,6 +29,10 @@ export interface LoginRequest {
   password: string
 }
 
+export interface PublicKeyResult {
+  publicKey: string
+}
+
 export interface RegisterRequest extends LoginRequest {
   email?: string
 }
@@ -37,6 +41,16 @@ export interface AuthResult {
   token: string
   tokenType: 'Bearer' | string
   expiresIn: number
+}
+
+// 对应后端 UserProfileResponse；nickname 字段一定存在，没设置过时值为 null
+export interface UserProfile {
+  username: string
+  nickname: string | null
+}
+
+export interface UpdateNicknameRequest {
+  nickname: string
 }
 
 export type ResumeStatus = 'PROCESSING' | 'PARSED' | 'FAILED'
@@ -134,6 +148,16 @@ export interface AiJob {
   latencyMs: number | null
   createdAt: string
   updatedAt: string
+}
+
+/** 分析记录列表中的一条摘要。 */
+export interface AiJobSummary {
+  id: number
+  status: AiJobStatus
+  score: number | null
+  jobTitle: string
+  resultSource: string | null
+  createdAt: string
 }
 
 export interface InterviewTurn {

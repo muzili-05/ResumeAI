@@ -2,9 +2,8 @@
 import {
   ArrowLeft,
   CircleCheckFilled,
-  DataAnalysis,
+  Clock,
   Document,
-  EditPen,
   HomeFilled,
   RefreshRight,
   Setting,
@@ -13,17 +12,37 @@ import { ElMessage } from 'element-plus'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getErrorMessage } from '../api/errors'
-import { createResumeOptimizationJob, getAiJob, getResume, retryAiJob } from '../api/resume'
-import type { AiJob, AiJobStatus, ResumeDetail, ResumeOptimization } from '../api/types'
+import {
+  createResumeOptimizationJob,
+  getAiJob,
+  getResume,
+  listAiJobs,
+  retryAiJob,
+} from '../api/resume'
+import type {
+  AiJob,
+  AiJobStatus,
+  AiJobSummary,
+  ResumeDetail,
+  ResumeOptimization,
+} from '../api/types'
 import EvidenceMappingTable from '../components/analysis/EvidenceMappingTable.vue'
 import RequirementSidebar from '../components/analysis/RequirementSidebar.vue'
 import RequirementStatusTag from '../components/analysis/RequirementStatusTag.vue'
 import { ROUTE_NAMES } from '../router'
 import { buildAnalysisWorkspace } from '../utils/analysis-view-model'
-import { parseResumeProfile } from '../utils/resume'
+import { formatDate, parseResumeProfile } from '../utils/resume'
 
 const MAX_JOB_DESCRIPTION_LENGTH = 20_000
 const TERMINAL = new Set<AiJobStatus>(['SUCCEEDED', 'FAILED', 'CANCELLED'])
+const HISTORY_STATUS_LABELS: Record<AiJobStatus, string> = {
+  PENDING: '排队中',
+  RUNNING: '分析中',
+  WAITING_HUMAN: '待确认',
+  SUCCEEDED: '结果无效',
+  FAILED: '失败',
+  CANCELLED: '已取消',
+}
 const route = useRoute()
 const router = useRouter()
 const resume = ref<ResumeDetail | null>(null)
@@ -35,6 +54,9 @@ const error = ref('')
 const jd = ref('')
 const selectedId = ref('')
 const expandedCriterionId = ref<string | null>(null)
+const historyOpen = ref(false)
+const historyLoading = ref(false)
+const history = ref<AiJobSummary[]>([])
 let aborter: AbortController | undefined
 let loadAborter: AbortController | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -127,22 +149,33 @@ function resetAnalysis() {
   void router.replace({ name: ROUTE_NAMES.RESUME_OPTIMIZE, params: { id: id.value } })
 }
 
-function focusAnalysisResult() {
-  if (!workspace.value) return
-  const preferred =
-    workspace.value.requirements.find((item) => item.status !== 'MATCHED') ??
-    workspace.value.requirements[0]
-  if (preferred) selectRequirement(preferred.requirementId)
+/** 打开分析记录抽屉，每次打开都重新拉取，保证能看到刚完成的分析。 */
+async function openHistory() {
+  historyOpen.value = true
+  historyLoading.value = true
+  try {
+    history.value = await listAiJobs(id.value)
+  } catch (reason) {
+    ElMessage.error(getErrorMessage(reason, '分析记录加载失败，请稍后重试'))
+  } finally {
+    historyLoading.value = false
+  }
 }
 
-function focusSuggestions() {
-  if (!workspace.value) return
-  const preferred =
-    workspace.value.requirements.find((item) => item.status !== 'MATCHED') ??
-    workspace.value.requirements[0]
-  if (!preferred) return
-  selectRequirement(preferred.requirementId)
-  expandedCriterionId.value = preferred.criteria[0]?.criterionId ?? null
+/** 切换到某条历史分析：把编号写进地址栏，刷新页面后仍停在这一条。 */
+async function openRecord(record: AiJobSummary) {
+  historyOpen.value = false
+  if (record.id === job.value?.id) return
+  stop()
+  result.value = null
+  job.value = null
+  attempts = 0
+  await router.replace({
+    name: ROUTE_NAMES.RESUME_OPTIMIZE,
+    params: { id: id.value },
+    query: { ...route.query, aiJobId: String(record.id) },
+  })
+  await restore()
 }
 
 function confirmChanges() {
@@ -296,11 +329,8 @@ onBeforeUnmount(() => {
         <button type="button" class="is-active">
           <el-icon><Document /></el-icon><span>职位要求</span>
         </button>
-        <button type="button" :disabled="!result" @click="focusAnalysisResult">
-          <el-icon><DataAnalysis /></el-icon><span>分析结果</span>
-        </button>
-        <button type="button" :disabled="!result" @click="focusSuggestions">
-          <el-icon><EditPen /></el-icon><span>修改建议</span>
+        <button type="button" :disabled="!validId" @click="openHistory">
+          <el-icon><Clock /></el-icon><span>分析记录</span>
         </button>
       </nav>
       <button type="button" class="analysis-rail__settings" disabled>
@@ -460,5 +490,29 @@ onBeforeUnmount(() => {
         </template>
       </template>
     </div>
+
+    <el-drawer v-model="historyOpen" title="分析记录" size="380px">
+      <div v-loading="historyLoading" class="analysis-history">
+        <el-empty
+          v-if="!historyLoading && history.length === 0"
+          :image-size="64"
+          description="暂无分析记录"
+        />
+        <button
+          v-for="record in history"
+          :key="record.id"
+          type="button"
+          :class="['analysis-history__item', { 'is-current': record.id === job?.id }]"
+          @click="openRecord(record)"
+        >
+          <span class="analysis-history__title">{{ record.jobTitle || '未命名岗位' }}</span>
+          <span class="analysis-history__meta">
+            <span>{{ formatDate(record.createdAt) }}</span>
+            <b v-if="record.score !== null">{{ record.score }} 分</b>
+            <em v-else>{{ HISTORY_STATUS_LABELS[record.status] }}</em>
+          </span>
+        </button>
+      </div>
+    </el-drawer>
   </section>
 </template>

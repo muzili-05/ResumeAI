@@ -52,18 +52,18 @@ public class DefaultModelGateway implements ModelGateway {
     public Optional<ModelGatewayResult> chatJson(ModelGatewayRequest request) {
         if (!properties.isEnabled()) {
             recordFallback(request, "disabled", 0);
-            log.info("event=model_gateway_disabled useCase={}", request.useCase());
+            log.info("模型网关未启用：event=model_gateway_disabled useCase={}", request.useCase());
             return Optional.empty();
         }
         String provider = properties.getProvider().trim().toLowerCase(Locale.ROOT);
         if ("local-demo".equals(provider)) {
             recordFallback(request, "local_demo", 0);
-            log.info("event=model_gateway_local_demo useCase={} model={}", request.useCase(), properties.getModelName());
+            log.info("使用本地演示模型：event=model_gateway_local_demo useCase={} model={}", request.useCase(), properties.getModelName());
             return Optional.empty();
         }
         if (!"deepseek".equals(provider)) {
             recordFallback(request, "unknown_provider", 0);
-            log.warn("event=model_gateway_unknown_provider provider={} useCase={}", provider, request.useCase());
+            log.warn("未知的模型提供方：event=model_gateway_unknown_provider provider={} useCase={}", provider, request.useCase());
             return Optional.empty();
         }
         // 发送到外部模型前脱敏个人信息；只记录类型与数量，不记录原文。
@@ -82,7 +82,7 @@ public class DefaultModelGateway implements ModelGateway {
             );
         } catch (RuntimeException exception) {
             // 外部模型保护组件失败时，继续走业务层的 LOCAL_DEMO/规则降级。
-            log.warn("event=model_gateway_provider_failure provider={} useCase={} reason={}",
+            log.warn("模型提供方调用失败：event=model_gateway_provider_failure provider={} useCase={} reason={}",
                     provider, request.useCase(), exception.getClass().getSimpleName());
             recordFallback(request, "provider_failure", latencyMs(modelGatewayClock, startedAt));
             response = Optional.empty();
@@ -92,7 +92,7 @@ public class DefaultModelGateway implements ModelGateway {
                 ignored -> {
                     if (metrics != null) metrics.modelCall(provider, request.useCase(), "success", latencyMs);
                     log.info(
-                        "event=model_gateway_call_succeeded provider={} model={} useCase={} latencyMs={}",
+                        "模型调用成功：event=model_gateway_call_succeeded provider={} model={} useCase={} latencyMs={}",
                         provider,
                         properties.getModelName(),
                         request.useCase(),
@@ -102,7 +102,7 @@ public class DefaultModelGateway implements ModelGateway {
                 () -> {
                     recordFallback(request, "empty_response", latencyMs);
                     log.warn(
-                    "event=model_gateway_call_empty provider={} model={} useCase={} latencyMs={}",
+                    "模型返回为空：event=model_gateway_call_empty provider={} model={} useCase={} latencyMs={}",
                         provider,
                         properties.getModelName(),
                         request.useCase(),
@@ -162,7 +162,7 @@ public class DefaultModelGateway implements ModelGateway {
             return value;
         }
         log.warn(
-                "event=model_gateway_prompt_truncated originalChars={} retainedChars={}",
+                "提示词过长，已截断：event=model_gateway_prompt_truncated originalChars={} retainedChars={}",
                 value.length(),
                 maxChars
         );
@@ -171,7 +171,7 @@ public class DefaultModelGateway implements ModelGateway {
 
     private void recordMasking(String useCase, PiiMasker.Result masked) {
         if (masked.total() == 0) return;
-        log.info("event=pii_masked useCase={} counts={}", useCase, masked.counts());
+        log.info("已脱敏个人信息：event=pii_masked useCase={} counts={}", useCase, masked.counts());
         if (metrics != null) masked.counts().forEach((type, count) -> metrics.piiMasked(useCase, type, count));
     }
 }

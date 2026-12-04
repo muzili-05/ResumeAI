@@ -17,6 +17,7 @@ import com.resumeai.resume.model.ResumeStatus;
 import com.resumeai.resume.service.ResumeService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -52,6 +53,8 @@ public class ResumeServiceImpl
     private final ResumeCacheInvalidator cacheInvalidator;
     private final Path storagePath;
 
+
+
     /**
      * @param outboxService 可靠事件写入服务
      * @param cacheService 简历缓存服务
@@ -80,9 +83,8 @@ public class ResumeServiceImpl
      */
     @Override
     @Transactional
-    public ResumeDetail
-    upload(MultipartFile file, String username) {
-        validate(file);
+    public ResumeDetail upload(MultipartFile file, String username) {
+        validate(file);//判断文件是否存在
         String original = file.getOriginalFilename() == null
                 ? "resume.pdf"
                 : StringUtils.cleanPath(file.getOriginalFilename());
@@ -111,7 +113,7 @@ public class ResumeServiceImpl
 
             outboxService.enqueueResumeParsing(entity.getId());
             log.info(
-                    "event=resume_uploaded resumeId={} username={} fileSize={} status={}",
+                    "简历已上传：event=resume_uploaded resumeId={} username={} fileSize={} status={}",
                     entity.getId(), username, file.getSize(), entity.getStatus()
             );
             return detail(entity);
@@ -147,7 +149,7 @@ public class ResumeServiceImpl
         }
         cacheInvalidator.evictDetailAfterCommit(username, id);
         deleteStoredFileAfterCommit(entity.getFilePath());
-        log.info("event=resume_deleted resumeId={} username={}", id, username);
+        log.info("简历已删除：event=resume_deleted resumeId={} username={}", id, username);
     }
 
     /**
@@ -222,6 +224,35 @@ public class ResumeServiceImpl
     }
 
     /**
+     * 把解析失败的简历重置为解析中，并在同一事务里写入解析事件。
+     *
+     * @param id 简历编号
+     * @param username 当前用户名
+     * @return 重置后的简历详情
+     */
+    @Override
+    @Transactional
+    public ResumeDetail reparse(Long id, String username) {
+        LocalDateTime now = LocalDateTime.now();
+        ResumeEntity entity = getOne(new LambdaQueryWrapper<ResumeEntity>()
+                .eq(ResumeEntity::getId, id)
+                .eq(ResumeEntity::getOwnerUsername, username));
+
+        if (entity == null) {
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,"简历不存在");
+        }
+
+        int result = baseMapper.resetFailedToProcessing(id, now);
+        if (result == 0) {
+            throw new BusinessException(ErrorCode.RESOURCE_STATE_CONFLICT, "只有解析失败的简历才能重新解析");
+        }
+        outboxService.enqueueResumeParsing(id);
+        cacheInvalidator.evictDetailAfterCommit(username, id);
+
+        return detail(getById(id));
+    }
+
+    /**
      * 查看简历详情
      * @param entity
      * @return
@@ -270,7 +301,7 @@ public class ResumeServiceImpl
         try {
             Files.deleteIfExists(path);
         } catch (IOException exception) {
-            log.warn("Failed to delete resume file during cleanup: {}", path, exception);
+            log.warn("清理时删除简历文件失败：{}", path, exception);
         }
     }
 
@@ -280,7 +311,7 @@ public class ResumeServiceImpl
         }
         Path path = Paths.get(filePath).toAbsolutePath().normalize();
         if (!path.startsWith(storagePath)) {
-            log.error("Refusing to delete resume file outside configured storage path: {}", path);
+            log.error("拒绝删除存储目录之外的简历文件：{}", path);
             return;
         }
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {

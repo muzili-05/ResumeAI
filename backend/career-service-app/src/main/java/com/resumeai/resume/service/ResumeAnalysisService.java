@@ -3,7 +3,7 @@ package com.resumeai.resume.service;
 import com.resumeai.aicontract.AiModels;
 
 /**
- * Coordinates resume data with the in-process analysis capability.
+ * 把简历数据交给进程内的 AI 分析能力处理。
  */
 public interface ResumeAnalysisService {
     /**

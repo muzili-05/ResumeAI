@@ -3,6 +3,8 @@ package com.resumeai.aiclient;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import lombok.Getter;
+import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
@@ -13,6 +15,8 @@ import org.springframework.validation.annotation.Validated;
  */
 @ConfigurationProperties(prefix = "ai.runtime")
 @Validated
+@Getter
+@Setter
 public class AiRuntimeProperties {
     @NotBlank private String baseUrl = "http://localhost:8081";
     private String internalToken = "";
@@ -30,18 +34,4 @@ public class AiRuntimeProperties {
         return internalToken != null && internalToken.length() >= 32;
     }
 
-    public String getBaseUrl() { return baseUrl; }
-    public void setBaseUrl(String baseUrl) { this.baseUrl = baseUrl; }
-    public String getInternalToken() { return internalToken; }
-    public void setInternalToken(String internalToken) { this.internalToken = internalToken; }
-    public int getConnectTimeoutMs() { return connectTimeoutMs; }
-    public void setConnectTimeoutMs(int connectTimeoutMs) { this.connectTimeoutMs = connectTimeoutMs; }
-    public int getRequestTimeoutMs() { return requestTimeoutMs; }
-    public void setRequestTimeoutMs(int requestTimeoutMs) { this.requestTimeoutMs = requestTimeoutMs; }
-    public int getSearchTimeoutMs() { return searchTimeoutMs; }
-    public void setSearchTimeoutMs(int searchTimeoutMs) { this.searchTimeoutMs = searchTimeoutMs; }
-    public int getMaxConcurrentCalls() { return maxConcurrentCalls; }
-    public void setMaxConcurrentCalls(int maxConcurrentCalls) { this.maxConcurrentCalls = maxConcurrentCalls; }
-    public int getAcquireTimeoutMs() { return acquireTimeoutMs; }
-    public void setAcquireTimeoutMs(int acquireTimeoutMs) { this.acquireTimeoutMs = acquireTimeoutMs; }
 }

@@ -44,7 +44,7 @@ public class AiJobProcessor {
             ErrorCode code = exception instanceof BusinessException business ? business.getErrorCode() : ErrorCode.INTERNAL_ERROR;
             long latency = Math.max(0, Duration.between(startedAt, LocalDateTime.now()).toMillis());
             mapper.markFailed(jobId, token, code.name(), safeMessage(exception), latency, LocalDateTime.now());
-            log.warn("event=ai_job_failed jobId={} code={}", jobId, code.name());
+            log.warn("AI 任务失败：event=ai_job_failed jobId={} code={}", jobId, code.name());
             return AiJobProcessOutcome.COMPLETED;
         }
     }

@@ -3,7 +3,7 @@ package com.resumeai.common.api;
 import java.util.List;
 
 /**
- * Stable pagination contract exposed by REST APIs without leaking persistence-framework types.
+ * REST 接口统一的分页返回结构，不暴露持久层框架的分页类型。
  */
 public record PageResponse<T>(
         List<T> items,

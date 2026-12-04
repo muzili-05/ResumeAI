@@ -3,6 +3,7 @@ package com.resumeai.resume.service;
 import com.resumeai.common.api.PageResponse;
 import com.resumeai.resume.dto.ResumeQuery;
 import com.resumeai.resume.model.ResumeDetail;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Optional;
@@ -45,4 +46,13 @@ public interface ResumeService {
      * @return 找到时返回简历详情
      */
     Optional<ResumeDetail> findById(Long id, String username);
+
+    /**
+     * 把当前用户解析失败的简历重新放进解析队列。
+     *
+     * @param id 简历编号
+     * @param username 当前用户名
+     * @return 重置为解析中后的简历详情
+     */
+    ResumeDetail reparse(Long id, String username);
 }

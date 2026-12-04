@@ -32,7 +32,7 @@ public class JwtProperties {
     /** Access Token 有效期，单位为毫秒。 */
     @Positive(message = "security.jwt.expiration-ms 必须大于 0")
     @Max(value = MAX_EXPIRATION_MS, message = "security.jwt.expiration-ms 不能超过 7 天")
-    private long expirationMs = 86_400_000L;
+    private long expirationMs = 900_000L;
 
     /** 允许的唯一签发方。 */
     @NotBlank(message = "security.jwt.issuer 不能为空")

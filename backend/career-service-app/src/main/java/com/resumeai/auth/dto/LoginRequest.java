@@ -1,5 +1,7 @@
 package com.resumeai.auth.dto;
 
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import com.resumeai.auth.security.EncryptedPasswordDeserializer;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -12,6 +14,7 @@ public record LoginRequest(
         String username,
         @NotBlank(message = "密码不能为空")
         @Size(max = 72, message = "密码不能超过 72 个字符")
+        @JsonDeserialize(using = EncryptedPasswordDeserializer.class)
         String password
 ) {
 }

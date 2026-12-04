@@ -3,6 +3,7 @@ package com.resumeai.auth.security;
 import com.resumeai.common.security.JwtProperties;
 import com.resumeai.common.security.JwtSigningKeyProvider;
 import com.resumeai.common.security.JwtTokenVerifier;
+import com.resumeai.common.security.LoginSession;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import org.junit.jupiter.api.Test;
@@ -32,26 +33,26 @@ class JwtTokenServiceTest {
                 new JwtSigningKeyProvider(verifierProperties)
         );
 
-        String token = tokenService.createToken("alice");
+        String token = tokenService.createToken("alice", "login-1");
 
-        assertThat(verifier.getUsername(token)).contains("alice");
+        assertThat(verifier.verify(token)).contains(new LoginSession("alice", "login-1"));
         assertThat(tokenService.getExpirationMillis()).isEqualTo(60_000);
     }
 
     @Test
-    void issuedTokenShouldNotContainProcessStartupId() {
+    void issuedTokenShouldContainLoginSessionId() {
         JwtProperties properties = properties();
         JwtSigningKeyProvider keyProvider = new JwtSigningKeyProvider(properties);
         JwtTokenService tokenService = new JwtTokenService(properties, keyProvider);
 
-        String token = tokenService.createToken("alice");
+        String token = tokenService.createToken("alice", "login-1");
         Claims claims = Jwts.parser()
                 .verifyWith(keyProvider.signingKey())
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
 
-        assertThat(claims).doesNotContainKey("sid");
+        assertThat(claims.get("sid")).isEqualTo("login-1");
     }
 
     @Test
@@ -62,9 +63,9 @@ class JwtTokenServiceTest {
                 new JwtSigningKeyProvider(properties)
         );
 
-        assertThatThrownBy(() -> tokenService.createToken(" "))
+        assertThatThrownBy(() -> tokenService.createToken(" ", "login-1"))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("username");
+                .hasMessageContaining("用户名");
     }
 
     private JwtProperties properties() {

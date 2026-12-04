@@ -20,6 +20,7 @@ public class UserEntity {
     private Long id;
 
     private String username;
+    private String nickname;
     private String password;
     private String email;
     private LocalDateTime createTime;

@@ -14,7 +14,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.UUID;
 
-/** Records one concise, searchable log entry for every API request. */
+/** 每个 API 请求记一条简洁、可检索的访问日志。 */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @Slf4j
@@ -59,12 +59,12 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
             long durationMs = (System.nanoTime() - startedAt) / 1_000_000;
             if (durationMs >= SLOW_REQUEST_THRESHOLD_MS) {
                 log.warn(
-                        "event=slow_http_request method={} path={} status={} durationMs={} requestId={}",
+                        "慢请求：event=slow_http_request method={} path={} status={} durationMs={} requestId={}",
                         request.getMethod(), request.getRequestURI(), response.getStatus(), durationMs, requestId
                 );
             } else {
                 log.info(
-                        "event=http_request_completed method={} path={} status={} durationMs={} requestId={}",
+                        "请求完成：event=http_request_completed method={} path={} status={} durationMs={} requestId={}",
                         request.getMethod(), request.getRequestURI(), response.getStatus(), durationMs, requestId
                 );
             }

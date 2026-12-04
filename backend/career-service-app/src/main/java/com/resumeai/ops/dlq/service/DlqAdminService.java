@@ -154,13 +154,13 @@ public class DlqAdminService {
             });
             audit(operationId, actor, queue, action, processed[0], STATUS_SUCCEEDED, reason);
             metrics.dlqOperation(queue, action, STATUS_SUCCEEDED);
-            log.info("event=dlq_operation_succeeded operationId={} actor={} queue={} action={} count={}",
+            log.info("死信队列操作成功：event=dlq_operation_succeeded operationId={} actor={} queue={} action={} count={}",
                     operationId, safe(actor), queue, action, processed[0]);
             return new DlqOperationResponse(operationId, queue, action, processed[0], STATUS_SUCCEEDED);
         } catch (Exception exception) {
             audit(operationId, actor, queue, action, processed[0], STATUS_FAILED, reason);
             metrics.dlqOperation(queue, action, STATUS_FAILED);
-            log.warn("event=dlq_operation_failed operationId={} actor={} queue={} action={} count={}",
+            log.warn("死信队列操作失败：event=dlq_operation_failed operationId={} actor={} queue={} action={} count={}",
                     operationId, safe(actor), queue, action, processed[0]);
             throw upstream("DLQ 操作未完成，已处理 " + processed[0] + " 条", exception);
         }
@@ -215,7 +215,7 @@ public class DlqAdminService {
     }
 
     private BusinessException upstream(String message, Exception exception) {
-        log.warn("event=dlq_upstream_failure reason={}", exception.getClass().getSimpleName());
+        log.warn("调用 RabbitMQ 管理接口失败：event=dlq_upstream_failure reason={}", exception.getClass().getSimpleName());
         return new BusinessException(ErrorCode.UPSTREAM_SERVICE_ERROR, message);
     }
 

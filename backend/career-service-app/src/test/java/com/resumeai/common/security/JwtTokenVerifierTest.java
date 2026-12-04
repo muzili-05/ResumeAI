@@ -24,73 +24,73 @@ class JwtTokenVerifierTest {
     private final JwtTokenVerifier verifier = verifier(SECRET);
 
     @Test
-    void shouldReturnUsernameForValidTokenWithoutStartupId() {
+    void shouldRejectTokenWithoutLoginSessionId() {
         String token = token(
                 SECRET, ISSUER, AUDIENCE, "alice",
                 Instant.now().plusSeconds(60), false
         );
 
-        assertThat(verifier.getUsername(token)).contains("alice");
+        assertThat(verifier.verify(token)).isEmpty();
     }
 
     @Test
-    void shouldAcceptLegacyTokenContainingUnusedStartupId() {
+    void shouldReturnUsernameAndLoginSessionIdForValidToken() {
         String token = token(
                 SECRET, ISSUER, AUDIENCE, "alice",
                 Instant.now().plusSeconds(60), true
         );
 
-        assertThat(verifier.getUsername(token)).contains("alice");
+        assertThat(verifier.verify(token)).contains(new LoginSession("alice", "login-1"));
     }
 
     @Test
     void shouldRejectExpiredToken() {
         String token = token(
                 SECRET, ISSUER, AUDIENCE, "alice",
-                Instant.now().minusSeconds(1), false
+                Instant.now().minusSeconds(1), true
         );
 
-        assertThat(verifier.getUsername(token)).isEmpty();
+        assertThat(verifier.verify(token)).isEmpty();
     }
 
     @Test
     void shouldRejectTokenSignedWithAnotherKey() {
         String token = token(
                 OTHER_SECRET, ISSUER, AUDIENCE, "alice",
-                Instant.now().plusSeconds(60), false
+                Instant.now().plusSeconds(60), true
         );
 
-        assertThat(verifier.getUsername(token)).isEmpty();
+        assertThat(verifier.verify(token)).isEmpty();
     }
 
     @Test
     void shouldRejectUnexpectedIssuer() {
         String token = token(
                 SECRET, "another-issuer", AUDIENCE, "alice",
-                Instant.now().plusSeconds(60), false
+                Instant.now().plusSeconds(60), true
         );
 
-        assertThat(verifier.getUsername(token)).isEmpty();
+        assertThat(verifier.verify(token)).isEmpty();
     }
 
     @Test
     void shouldRejectUnexpectedAudience() {
         String token = token(
                 SECRET, ISSUER, "another-audience", "alice",
-                Instant.now().plusSeconds(60), false
+                Instant.now().plusSeconds(60), true
         );
 
-        assertThat(verifier.getUsername(token)).isEmpty();
+        assertThat(verifier.verify(token)).isEmpty();
     }
 
     @Test
     void shouldRejectTokenWithoutSubject() {
         String token = token(
                 SECRET, ISSUER, AUDIENCE, null,
-                Instant.now().plusSeconds(60), false
+                Instant.now().plusSeconds(60), true
         );
 
-        assertThat(verifier.getUsername(token)).isEmpty();
+        assertThat(verifier.verify(token)).isEmpty();
     }
 
     @Test
@@ -98,42 +98,44 @@ class JwtTokenVerifierTest {
         SecretKey key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(SECRET));
         String token = Jwts.builder()
                 .subject("alice")
+                .claim("sid", "login-1")
                 .issuer(ISSUER)
                 .audience().add(AUDIENCE).and()
                 .issuedAt(new Date())
                 .signWith(key)
                 .compact();
 
-        assertThat(verifier.getUsername(token)).isEmpty();
+        assertThat(verifier.verify(token)).isEmpty();
     }
 
     @Test
     void shouldRejectMissingMalformedAndTamperedTokens() {
         String valid = token(
                 SECRET, ISSUER, AUDIENCE, "alice",
-                Instant.now().plusSeconds(60), false
+                Instant.now().plusSeconds(60), true
         );
         String[] segments = valid.split("\\.");
         char replacement = segments[1].charAt(0) == 'A' ? 'B' : 'A';
         segments[1] = replacement + segments[1].substring(1);
         String tampered = String.join(".", segments);
 
-        assertThat(verifier.getUsername(null)).isEmpty();
-        assertThat(verifier.getUsername(" ")).isEmpty();
-        assertThat(verifier.getUsername("not-a-jwt")).isEmpty();
-        assertThat(verifier.getUsername(tampered)).isEmpty();
+        assertThat(verifier.verify(null)).isEmpty();
+        assertThat(verifier.verify(" ")).isEmpty();
+        assertThat(verifier.verify("not-a-jwt")).isEmpty();
+        assertThat(verifier.verify(tampered)).isEmpty();
     }
 
     @Test
     void shouldRejectUnsignedToken() {
         String token = Jwts.builder()
                 .subject("alice")
+                .claim("sid", "login-1")
                 .issuer(ISSUER)
                 .audience().add(AUDIENCE).and()
                 .expiration(Date.from(Instant.now().plusSeconds(60)))
                 .compact();
 
-        assertThat(verifier.getUsername(token)).isEmpty();
+        assertThat(verifier.verify(token)).isEmpty();
     }
 
     private JwtTokenVerifier verifier(String secret) {
@@ -156,7 +158,7 @@ class JwtTokenVerifierTest {
             String audience,
             String subject,
             Instant expiration,
-            boolean includeLegacyStartupId
+            boolean includeSid
     ) {
         Instant issuedAt = expiration.minusSeconds(60);
         SecretKey key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret));
@@ -168,8 +170,8 @@ class JwtTokenVerifierTest {
         if (subject != null) {
             builder.subject(subject);
         }
-        if (includeLegacyStartupId) {
-            builder.claim("sid", "legacy-application-instance");
+        if (includeSid) {
+            builder.claim("sid", "login-1");
         }
         return builder.signWith(key).compact();
     }

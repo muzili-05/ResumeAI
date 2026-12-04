@@ -38,12 +38,13 @@ public class RedisRequestRateLimiter {
         return current != null && current <= maximum;
     }
 
-    private String sha256(String value) {
+    /** 计算 SHA-256 的十六进制串，包内的登录态也用它。 */
+    static String sha256(String value) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             return HexFormat.of().formatHex(digest.digest(value.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException("SHA-256 is unavailable", exception);
+            throw new IllegalStateException("当前 JVM 不支持 SHA-256", exception);
         }
     }
 }

@@ -25,8 +25,10 @@ $jwtSecret = [Convert]::ToBase64String(
 $aiToken = [Convert]::ToBase64String(
     [Security.Cryptography.RandomNumberGenerator]::GetBytes(32)
 )
+. "$PSScriptRoot\smoke-auth.ps1"
 $businessEnvironment = @{
     JWT_SECRET = $jwtSecret
+    AUTH_PASSWORD_RSA_PRIVATE_KEY = New-SmokeRsaPrivateKey
     AI_INTERNAL_TOKEN = $aiToken
     AI_SERVICE_BASE_URL = "http://127.0.0.1:$AiPort"
 }
@@ -152,7 +154,7 @@ try {
         -ContentType "application/json" `
         -Body (@{
             username = $username
-            password = "Smoke123!"
+            password = Protect-SmokePassword "http://localhost:$BadAppPort" "Smoke123!"
             email = "$username@example.com"
         } | ConvertTo-Json)
     $token = $register.data.token

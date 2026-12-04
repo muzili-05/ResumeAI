@@ -58,6 +58,7 @@ body {
   padding: 14px 8px;
 }
 .app-sidebar__nav a,
+.app-sidebar__profile,
 .app-sidebar__logout {
   min-height: 62px;
   display: flex !important;
@@ -71,6 +72,7 @@ body {
   text-decoration: none;
 }
 .app-sidebar__nav a .el-icon,
+.app-sidebar__profile .el-icon,
 .app-sidebar__logout .el-icon {
   font-size: 21px;
 }
@@ -78,9 +80,30 @@ body {
   color: var(--cp-blue) !important;
   background: var(--cp-blue-soft);
 }
-.app-sidebar__logout {
-  margin: auto 8px 16px;
+.app-sidebar__profile {
+  margin: auto 8px 0;
   width: calc(100% - 16px);
+}
+/* el-button 内部包的那层 span 默认横排，侧边栏太窄，改成和导航项一样图标在上、文字在下 */
+.app-sidebar__profile > span {
+  flex-direction: column;
+  gap: 6px;
+  max-width: 100%;
+}
+.app-sidebar__profile-name {
+  display: block;
+  max-width: 64px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-sidebar__logout {
+  margin: 4px 8px 16px;
+  width: calc(100% - 16px);
+}
+/* Element Plus 给相邻按钮加了 margin-left: 12px，这里抵消掉 */
+.app-sidebar__profile + .app-sidebar__logout.el-button {
+  margin-left: 8px;
 }
 .app-header {
   display: flex;
@@ -246,14 +269,29 @@ nav a.router-link-active {
   gap: 18px;
   min-width: 0;
 }
+/* 窄屏时只让左侧文件名、岗位缩成省略号，右侧分数和按钮保持完整，避免互相压住。 */
+.analysis-topbar__file {
+  flex: 1 1 auto;
+}
+.analysis-topbar__actions {
+  flex-shrink: 0;
+}
 .analysis-topbar__file b {
   color: var(--cp-blue);
   font-size: 22px;
+  flex-shrink: 0;
 }
 .analysis-topbar__file span {
   padding-left: 18px;
   border-left: 1px solid var(--cp-line);
   white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 第二段是目标岗位，通常最长，让它先缩，文件名尽量保持完整。 */
+.analysis-topbar__file span:nth-of-type(2) {
+  flex-shrink: 100;
 }
 .analysis-topbar__file .analysis-complete {
   color: var(--cp-green);
@@ -266,12 +304,60 @@ nav a.router-link-active {
   color: var(--cp-muted);
   font-weight: 700;
 }
+.analysis-topbar__file .analysis-state {
+  flex-shrink: 0;
+  overflow: visible;
+}
+.analysis-history {
+  min-height: 120px;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.analysis-history__item {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  text-align: left;
+  background: white;
+  border: 1px solid var(--cp-line);
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+}
+.analysis-history__item:hover {
+  border-color: var(--cp-blue);
+}
+.analysis-history__item.is-current {
+  border-color: var(--cp-blue);
+  background: #eef4ff;
+}
+.analysis-history__title {
+  color: #1f2a3d;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.analysis-history__meta {
+  display: flex;
+  justify-content: space-between;
+  color: var(--cp-muted);
+  font-size: 13px;
+}
+.analysis-history__meta b {
+  color: var(--cp-blue);
+}
+.analysis-history__meta em {
+  font-style: normal;
+}
 .analysis-state.is-complete {
   color: var(--cp-green);
 }
 .analysis-score {
   color: #42516a;
   font-weight: 700;
+  white-space: nowrap;
 }
 .analysis-input-view {
   min-height: calc(100vh - 68px);
@@ -738,7 +824,8 @@ nav a.router-link-active {
     width: 64px !important;
   }
   .app-sidebar__nav a span,
-  .app-sidebar__logout span {
+  .app-sidebar__logout span,
+  .app-sidebar__profile-name {
     display: none;
   }
   .analysis-topbar {

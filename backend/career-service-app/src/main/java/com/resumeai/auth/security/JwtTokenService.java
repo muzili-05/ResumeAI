@@ -11,7 +11,7 @@ import java.time.Instant;
 import java.util.Date;
 
 /**
- * Issues access tokens for the single backend application.
+ * 为后端应用签发访问令牌（JWT）。
  */
 @Service
 public class JwtTokenService {
@@ -41,16 +41,18 @@ public class JwtTokenService {
      * 为已认证用户签发 JWT。
      *
      * @param username 方法调用所需的 username 参数
+     * @param sid 登录编号，对应 Redis 里的登录态
      * @return 方法执行结果
      */
-    public String createToken(String username) {
+    public String createToken(String username, String sid) {
         if (username == null || username.isBlank()) {
-            throw new IllegalArgumentException("JWT subject username must not be blank");
+            throw new IllegalArgumentException("JWT 的用户名（subject）不能为空");
         }
 
         Instant now = Instant.now();
         return Jwts.builder()
                 .subject(username)
+                .claim("sid", sid)
                 .issuer(issuer)
                 .audience().add(audience).and()
                 .issuedAt(Date.from(now))

@@ -18,6 +18,16 @@ if (-not (Test-Path -LiteralPath $targetPath)) {
     Write-Host "[INIT] 已从 .env.example 创建本地配置文件"
 }
 
+# 登录密码 RSA 私钥：没有或为空时生成一把，已有的不动（换钥会让已打开的登录页加密失败一次）。
+$rsaLines = @(Get-Content -LiteralPath $targetPath)
+if (-not ($rsaLines -match '^AUTH_PASSWORD_RSA_PRIVATE_KEY=.+')) {
+    $rsaKey = [Convert]::ToBase64String([Security.Cryptography.RSA]::Create(2048).ExportPkcs8PrivateKey())
+    @($rsaLines -notmatch '^AUTH_PASSWORD_RSA_PRIVATE_KEY=') + "AUTH_PASSWORD_RSA_PRIVATE_KEY=$rsaKey" |
+        Set-Content -LiteralPath $targetPath -Encoding utf8NoBOM
+    Write-Host "[INIT] 已生成 AUTH_PASSWORD_RSA_PRIVATE_KEY，真实值未输出"
+    Remove-Variable rsaKey
+}
+
 $lines = @(Get-Content -LiteralPath $targetPath)
 $jwtLines = @($lines | Where-Object { $_ -match '^JWT_SECRET=' })
 $candidate = if ($jwtLines.Count -gt 0) {

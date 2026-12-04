@@ -105,9 +105,10 @@ if (-not $PdfPath) {
 
 try {
 Write-Step '注册并登录'
+. "$PSScriptRoot\smoke-auth.ps1"
 $registerBody = @{
     username = $username
-    password = $password
+    password = Protect-SmokePassword $BaseUrl $password
     email = $email
 } | ConvertTo-Json
 
@@ -116,7 +117,7 @@ $register = Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/auth/register" `
 Assert-True ([bool]$register.success) '注册成功'
 Assert-True (-not [string]::IsNullOrWhiteSpace($register.data.token)) '注册返回 JWT'
 
-$loginBody = @{ username = $username; password = $password } | ConvertTo-Json
+$loginBody = @{ username = $username; password = (Protect-SmokePassword $BaseUrl $password) } | ConvertTo-Json
 $login = Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/auth/login" `
     -ContentType 'application/json' -Body $loginBody
 Assert-True ([bool]$login.success) '登录成功'
@@ -246,7 +247,7 @@ Assert-True ($invalidFileStatus -eq 400) "上传非 PDF 返回 400（实际 $inv
 
 $otherRegisterBody = @{
     username = $otherUsername
-    password = $password
+    password = Protect-SmokePassword $BaseUrl $password
     email = "$otherUsername@example.com"
 } | ConvertTo-Json
 $otherRegister = Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/auth/register" `

@@ -5,7 +5,7 @@ import com.resumeai.auth.model.UserAccount;
 import java.util.Optional;
 
 /**
- * Defines user registration and authentication use cases.
+ * 定义用户注册、登录认证和资料修改等操作。
  */
 public interface UserAccountService {
     /**
@@ -34,4 +34,12 @@ public interface UserAccountService {
      * @return 账户存在时返回账户信息
      */
     Optional<UserAccount> findByUsername(String username);
+
+    /**
+     * 根据用户名修改显示名称
+     * @param username 用户名
+     * @param nickname 显示名
+     * @return 更新后的账户信息
+     */
+    UserAccount updateNickname(String username, String nickname);
 }

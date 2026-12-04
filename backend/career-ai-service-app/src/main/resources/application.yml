@@ -17,7 +17,7 @@ ai:
     enabled: ${AI_MODEL_GATEWAY_ENABLED:true}
     provider: ${AI_MODEL_PROVIDER:deepseek}
     model-name: ${AI_MODEL_NAME:deepseek-v4-flash}
-    max-prompt-chars: ${AI_MODEL_MAX_PROMPT_CHARS:8000}
+    max-prompt-chars: ${AI_MODEL_MAX_PROMPT_CHARS:16000}
     input-token-price-micros-per-1k: ${AI_MODEL_INPUT_TOKEN_PRICE_MICROS_PER_1K:0}
     output-token-price-micros-per-1k: ${AI_MODEL_OUTPUT_TOKEN_PRICE_MICROS_PER_1K:0}
     cost-currency: ${AI_MODEL_COST_CURRENCY:USD}

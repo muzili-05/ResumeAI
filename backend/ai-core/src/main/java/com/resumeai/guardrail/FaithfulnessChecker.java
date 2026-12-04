@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -18,6 +19,10 @@ import java.util.regex.Pattern;
 public final class FaithfulnessChecker {
     private static final Pattern NUMBER = Pattern.compile("\\d+(?:\\.\\d+)?");
     private static final Pattern THOUSANDS_SEPARATOR = Pattern.compile("(?<=\\d),(?=\\d{3}(?!\\d))");
+    private static final Map<String, List<String>> TERM_ABBREVIATIONS = Map.of(
+            "kubernetes", List.of("k8s"),
+            "elasticsearch", List.of("es")
+    );
 
     private FaithfulnessChecker() {
     }
@@ -58,7 +63,9 @@ public final class FaithfulnessChecker {
     }
 
     /**
-     * 在已转为小写的文本中查找技术词：中文词按子串匹配；英文词要求前后不是字母或数字，避免 "Go" 命中 "Google"。
+     * 在已转为小写的文本中查找技术词：中文词按子串匹配；英文词要求前面不是字母或数字、后面不是字母，避免 "Go" 命中 "Google"。
+     * 边界只看英文字母和数字：汉字也属于 \p{L}，按 \p{L} 判断时“使用Redis缓存”这类不留空格的写法一个词都匹配不上。
+     * 全称后面允许紧跟版本号（mysql8、junit5、vue3）；缩写不允许，否则 es6 会被当成 Elasticsearch。
      */
     public static boolean containsTerm(String normalizedText, String term) {
         String normalizedTerm = term.toLowerCase(Locale.ROOT);
@@ -66,8 +73,15 @@ public final class FaithfulnessChecker {
                 == Character.UnicodeScript.HAN)) {
             return normalizedText.contains(normalizedTerm);
         }
-        return Pattern.compile("(?<![\\p{L}\\p{N}])" + Pattern.quote(normalizedTerm) + "(?![\\p{L}\\p{N}])")
-                .matcher(normalizedText).find();
+        List<String> names = List.of(normalizedTerm, normalizedTerm.replaceAll("[\\s.\\-]", ""));
+        return names.stream().anyMatch(name -> containsWord(normalizedText, name, "(?![a-z])"))
+                || TERM_ABBREVIATIONS.getOrDefault(normalizedTerm, List.of()).stream()
+                .anyMatch(abbreviation -> containsWord(normalizedText, abbreviation, "(?![a-z0-9])"));
+    }
+
+    /** 按前面不是字母数字、后面满足给定边界的规则查找一个英文词。 */
+    private static boolean containsWord(String text, String word, String trailingBoundary) {
+        return Pattern.compile("(?<![a-z0-9])" + Pattern.quote(word) + trailingBoundary).matcher(text).find();
     }
 
     private static String normalize(String text) {

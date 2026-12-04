@@ -54,6 +54,7 @@ if ($PdfPath -and -not (Test-Path -LiteralPath $PdfPath)) {
 $health = Invoke-RestMethod "$BaseUrl/actuator/health"
 Assert-True ($health.status -eq "UP") "应用健康检查为 UP"
 
+. "$PSScriptRoot\smoke-auth.ps1"
 $suffix = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
 $password = "Smoke123!"
 $ownerName = "e2e_smoke_$suffix"
@@ -70,7 +71,7 @@ try {
 
 $owner = Invoke-Api POST "/api/auth/register" -Body @{
     username = $ownerName
-    password = $password
+    password = Protect-SmokePassword $BaseUrl $password
     email = "$ownerName@example.com"
 }
 Assert-True ($owner.success -and $owner.data.token) "主用户注册并取得 JWT"
@@ -113,7 +114,7 @@ Assert-True ($duplicate.data.id -eq $jobId) "相同请求幂等复用原任务"
 
 $other = Invoke-Api POST "/api/auth/register" -Body @{
     username = $otherName
-    password = $password
+    password = Protect-SmokePassword $BaseUrl $password
     email = "$otherName@example.com"
 }
 $foreign = Invoke-WebRequest -Method GET -Uri "$BaseUrl/api/ai-jobs/$jobId" `

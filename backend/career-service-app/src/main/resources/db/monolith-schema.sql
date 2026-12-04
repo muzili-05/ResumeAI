@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS users (
  username VARCHAR(64) NOT NULL UNIQUE,
  password VARCHAR(255) NOT NULL,
  email VARCHAR(128),
+ nickname VARCHAR(32) NULL,
  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -22,6 +23,19 @@ SET @migrate_password = IF(
 PREPARE migrate_password_statement FROM @migrate_password;
 EXECUTE migrate_password_statement;
 DEALLOCATE PREPARE migrate_password_statement;
+
+SET @has_user_nickname = (
+ SELECT COUNT(*) FROM information_schema.columns
+ WHERE table_schema = DATABASE() AND table_name = 'users' AND column_name = 'nickname'
+);
+SET @add_user_nickname = IF(
+ @has_user_nickname = 0,
+ 'ALTER TABLE users ADD COLUMN nickname VARCHAR(32) NULL AFTER email',
+ 'SELECT 1'
+);
+PREPARE add_user_nickname_statement FROM @add_user_nickname;
+EXECUTE add_user_nickname_statement;
+DEALLOCATE PREPARE add_user_nickname_statement;
 
 CREATE TABLE IF NOT EXISTS resumes (
  id BIGINT PRIMARY KEY AUTO_INCREMENT,

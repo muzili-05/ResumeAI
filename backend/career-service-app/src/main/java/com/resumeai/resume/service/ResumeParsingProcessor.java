@@ -36,12 +36,12 @@ public class ResumeParsingProcessor {
         long startedAt = System.nanoTime();
         ResumeEntity entity = mapper.selectById(resumeId);
         if (entity == null) {
-            log.warn("Skipping RabbitMQ task because resume no longer exists: resumeId={}", resumeId);
+            log.warn("简历已不存在，跳过该解析消息：resumeId={}", resumeId);
             return;
         }
         if (!ResumeStatus.PROCESSING.name().equals(entity.getStatus())) {
             log.info(
-                    "Skipping duplicate RabbitMQ task: resumeId={}, status={}",
+                    "重复的解析消息，跳过：resumeId={}, status={}",
                     resumeId,
                     entity.getStatus()
             );
@@ -53,19 +53,19 @@ public class ResumeParsingProcessor {
         } catch (Exception exception) {
             entity.setStatus(ResumeStatus.FAILED.name());
             entity.setErrorMessage(shortMessage(exception));
-            log.warn("Resume parsing failed: resumeId={}, reason={}", entity.getId(), exception.getMessage());
+            log.warn("简历解析失败：resumeId={}, reason={}", entity.getId(), exception.getMessage());
         }
 
         entity.setUpdateTime(LocalDateTime.now());
         int updated = mapper.updateParsingResultIfProcessing(entity);
         if (updated == 0) {
-            log.warn("Parsing result was discarded because resume state changed: resumeId={}", entity.getId());
+            log.warn("简历状态已变化，丢弃本次解析结果：resumeId={}", entity.getId());
             return;
         }
         cacheService.evictDetail(entity.getOwnerUsername(), entity.getId());
         long elapsedMs = (System.nanoTime() - startedAt) / 1_000_000;
         log.info(
-                "Resume parsing finished: resumeId={}, status={}, elapsedMs={}",
+                "简历解析结束：resumeId={}, status={}, elapsedMs={}",
                 entity.getId(),
                 entity.getStatus(),
                 elapsedMs

@@ -121,7 +121,7 @@ public class QdrantRagService implements RagService {
             return results;
         } catch (Exception exception) {
             recordSearch("error", startedAt);
-            log.warn("event=rag_search_unavailable reason={}", exception.getClass().getSimpleName());
+            log.warn("RAG 检索不可用：event=rag_search_unavailable reason={}", exception.getClass().getSimpleName());
             return List.of();
         }
     }

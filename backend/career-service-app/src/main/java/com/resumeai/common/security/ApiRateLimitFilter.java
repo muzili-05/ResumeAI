@@ -64,7 +64,7 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
                 return;
             }
         } catch (RuntimeException exception) {
-            log.warn("event=rate_limit_backend_failed scope={} failOpen={}", rule.scope(), properties.failOpen());
+            log.warn("限流组件（Redis）异常：event=rate_limit_backend_failed scope={} failOpen={}", rule.scope(), properties.failOpen());
             if (properties.failOpen()) {
                 filterChain.doFilter(request, response);
                 return;

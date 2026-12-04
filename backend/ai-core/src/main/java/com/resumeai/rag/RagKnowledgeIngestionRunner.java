@@ -38,7 +38,7 @@ public class RagKnowledgeIngestionRunner implements CommandLineRunner {
     @Override
     public void run(String... args) throws Exception {
         if (!properties.isEnabled()) {
-            log.info("event=rag_knowledge_ingest_skipped reason=rag_disabled");
+            log.info("RAG 未启用，跳过知识库导入：event=rag_knowledge_ingest_skipped reason=rag_disabled");
             return;
         }
         List<RagDocument> documents = List.of();
@@ -50,9 +50,9 @@ public class RagKnowledgeIngestionRunner implements CommandLineRunner {
                         + " of " + documents.size() + " chunks");
             }
             long files = documents.stream().map(RagDocument::source).distinct().count();
-            log.info("event=rag_knowledge_ingested files={} chunks={} indexed={}", files, documents.size(), indexed);
+            log.info("知识库导入完成：event=rag_knowledge_ingested files={} chunks={} indexed={}", files, documents.size(), indexed);
         } catch (Exception exception) {
-            log.error("event=rag_knowledge_ingest_failed chunks={} reason={}",
+            log.error("知识库导入失败：event=rag_knowledge_ingest_failed chunks={} reason={}",
                     documents.size(), exception.getClass().getSimpleName());
             // 显式启用的一次性导入必须让调用方识别失败，避免误以为新版本已生效。
             throw exception;

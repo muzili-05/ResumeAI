@@ -6,7 +6,7 @@ import com.resumeai.interview.dto.StartInterviewRequest;
 import java.util.List;
 
 /**
- * Defines the mock interview session workflow.
+ * 定义模拟面试会话的流程操作。
  */
 public interface MockInterviewService {
     /**

@@ -12,10 +12,7 @@ import javax.crypto.SecretKey;
 import java.util.Optional;
 
 /**
- * Verifies access tokens issued by this application's authentication package.
- *
- * <p>This component intentionally exposes no token-signing operation. Business
- * services only need to verify credentials presented by callers.</p>
+ * 校验本应用签发的访问令牌；只验不签，业务服务只需要验证调用方带来的令牌。
  */
 @Component
 @Slf4j
@@ -39,12 +36,12 @@ public class JwtTokenVerifier {
     }
 
     /**
-     * 校验 JWT 并提取用户名。
+     * 校验 JWT 并提取用户名和登录编号；没有登录编号的旧令牌视为无效。
      *
      * @param token 方法调用所需的 token 参数
      * @return 方法执行结果
      */
-    public Optional<String> getUsername(String token) {
+    public Optional<LoginSession> verify(String token) {
         if (token == null || token.isBlank()) {
             return Optional.empty();
         }
@@ -58,23 +55,24 @@ public class JwtTokenVerifier {
                     .parseSignedClaims(token)
                     .getPayload();
             if (claims.getExpiration() == null) {
-                log.debug("event=jwt_validation_failed reason=expiration_missing");
+                log.debug("令牌校验失败，缺少过期时间：event=jwt_validation_failed reason=expiration_missing");
                 return Optional.empty();
             }
             String username = claims.getSubject();
-            return username == null || username.isBlank()
+            String sid = claims.get("sid", String.class);
+            return username == null || username.isBlank() || sid == null
                     ? Optional.empty()
-                    : Optional.of(username);
+                    : Optional.of(new LoginSession(username, sid));
         } catch (SignatureException exception) {
             // 不记录 Token 本身，避免凭据进入日志。
-            log.warn("event=jwt_validation_failed reason=signature_invalid");
+            log.warn("令牌校验失败，签名无效：event=jwt_validation_failed reason=signature_invalid");
             return Optional.empty();
         } catch (ExpiredJwtException exception) {
-            log.debug("event=jwt_validation_failed reason=expired");
+            log.debug("令牌校验失败，已过期：event=jwt_validation_failed reason=expired");
             return Optional.empty();
         } catch (JwtException | IllegalArgumentException exception) {
             log.debug(
-                    "event=jwt_validation_failed reason={}",
+                    "令牌校验失败：event=jwt_validation_failed reason={}",
                     exception.getClass().getSimpleName()
             );
             return Optional.empty();

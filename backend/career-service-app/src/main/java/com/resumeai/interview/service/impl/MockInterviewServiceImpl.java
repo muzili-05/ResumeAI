@@ -105,7 +105,7 @@ public class MockInterviewServiceImpl implements MockInterviewService {
         session.setStartedAt(LocalDateTime.now());
         sessionMapper.insert(session);
         log.info(
-                "event=interview_started sessionId={} resumeId={} username={} maxTurns={}",
+                "模拟面试开始：event=interview_started sessionId={} resumeId={} username={} maxTurns={}",
                 session.getId(), session.getResumeId(), username, maxTurns
         );
         return toResponse(session, List.of());
@@ -201,7 +201,7 @@ public class MockInterviewServiceImpl implements MockInterviewService {
             complete(session, interviewTurns);
         }
         log.info(
-                "event=interview_finished sessionId={} username={} turns={} score={}",
+                "模拟面试结束：event=interview_finished sessionId={} username={} turns={} score={}",
                 sessionId, username, interviewTurns.size(), session.getOverallScore()
         );
         return toResponse(session, interviewTurns);
@@ -295,7 +295,7 @@ public class MockInterviewServiceImpl implements MockInterviewService {
         InterviewSessionEntity session = ownedSessionForUpdate(sessionSnapshot.getId(), username);
         if (!"ACTIVE".equals(session.getStatus())
                 || !Objects.equals(session.getCurrentQuestion(), sessionSnapshot.getCurrentQuestion())) {
-            log.info("Rejected stale interview answer: sessionId={}", sessionSnapshot.getId());
+            log.info("拒绝过期的面试回答：sessionId={}", sessionSnapshot.getId());
             throw new BusinessException(
                     ErrorCode.RESOURCE_STATE_CONFLICT,
                     "面试状态已更新，请刷新后重试"
@@ -306,7 +306,7 @@ public class MockInterviewServiceImpl implements MockInterviewService {
             turnMapper.insert(pendingTurn);
         } catch (DuplicateKeyException exception) {
             log.info(
-                    "Rejected duplicate interview answer: sessionId={}, turnNo={}",
+                    "拒绝重复提交的面试回答：sessionId={}, turnNo={}",
                     pendingTurn.getSessionId(),
                     pendingTurn.getTurnNo()
             );
@@ -323,7 +323,7 @@ public class MockInterviewServiceImpl implements MockInterviewService {
             sessionMapper.updateById(session);
         }
         log.info(
-                "event=interview_answer_saved sessionId={} turnNo={} username={} score={} status={}",
+                "面试回答已保存：event=interview_answer_saved sessionId={} turnNo={} username={} score={} status={}",
                 session.getId(), pendingTurn.getTurnNo(), username, pendingTurn.getScore(), session.getStatus()
         );
         return toResponse(session, allTurns);
@@ -444,7 +444,7 @@ public class MockInterviewServiceImpl implements MockInterviewService {
         try {
             return objectMapper.writeValueAsString(values == null ? List.of() : values);
         } catch (Exception exception) {
-            log.warn("Failed to serialize interview feedback; using an empty JSON array", exception);
+            log.warn("面试反馈序列化失败，改用空 JSON 数组", exception);
             return "[]";
         }
     }
@@ -456,7 +456,7 @@ public class MockInterviewServiceImpl implements MockInterviewService {
                     : objectMapper.readValue(value, new TypeReference<>() {
                     });
         } catch (Exception exception) {
-            log.warn("Failed to deserialize stored interview feedback; using an empty list", exception);
+            log.warn("已存的面试反馈反序列化失败，改用空列表", exception);
             return List.of();
         }
     }

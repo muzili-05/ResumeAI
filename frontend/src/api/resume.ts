@@ -2,6 +2,7 @@ import { apiRequest, apiRequestVoid } from './http'
 import type {
   AnalyzeResumeRequest,
   AiJob,
+  AiJobSummary,
   PageResponse,
   RequestOptions,
   ResumeDetail,
@@ -55,6 +56,15 @@ export function getAiJob(id: number, options: RequestOptions = {}): Promise<AiJo
   return apiRequest({ method: 'GET', url: `/ai-jobs/${id}`, ...options })
 }
 
+/** 列出某份简历最近的分析记录，新的在前。 */
+export function listAiJobs(resumeId: number, options: RequestOptions = {}): Promise<AiJobSummary[]> {
+  return apiRequest({ method: 'GET', url: '/ai-jobs', params: { resumeId }, ...options })
+}
+
 export function retryAiJob(id: number, options: RequestOptions = {}): Promise<AiJob> {
   return apiRequest({ method: 'POST', url: `/ai-jobs/${id}/retry`, ...options })
+}
+
+export function reparseResume(id: number, options: RequestOptions = {}): Promise<ResumeDetail> {
+  return apiRequest({ method: 'POST', url: `/resumes/${id}/reparse`, ...options })
 }

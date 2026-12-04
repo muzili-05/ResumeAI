@@ -86,9 +86,16 @@ mybatis-plus:
 security:
   jwt:
     secret: ${JWT_SECRET}
-    expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+    expiration-ms: ${JWT_EXPIRATION_MS:900000}
     issuer: ${JWT_ISSUER:resumeai-auth}
     audience: ${JWT_AUDIENCE:resumeai-services}
+  # 登录密码 RSA 私钥（PKCS#8 Base64），必填；所有实例必须相同，公钥由它推导。
+  password-rsa:
+    private-key: ${AUTH_PASSWORD_RSA_PRIVATE_KEY}
+  # Redis 登录态：闲置超过 idle-timeout 失效；从登录算起超过 max-lifetime 必须重新登录。
+  login-session:
+    idle-timeout: ${LOGIN_IDLE_TIMEOUT:30m}
+    max-lifetime: ${LOGIN_MAX_LIFETIME:7d}
   rate-limit:
     enabled: ${RATE_LIMIT_ENABLED:true}
     window-seconds: ${RATE_LIMIT_WINDOW_SECONDS:60}

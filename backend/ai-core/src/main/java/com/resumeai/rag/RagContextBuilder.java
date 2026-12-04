@@ -37,7 +37,7 @@ public class RagContextBuilder {
         try {
             hits = ragService.search(query, Math.min(properties.getTopK(), properties.getMaxSearchK()));
         } catch (RuntimeException exception) {
-            log.warn("event=rag_context_unavailable reason={}", exception.getClass().getSimpleName());
+            log.warn("RAG 上下文构建失败：event=rag_context_unavailable reason={}", exception.getClass().getSimpleName());
             return "";
         }
         if (hits == null || hits.isEmpty()) return "";

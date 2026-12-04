@@ -14,6 +14,9 @@ $backendPath = (Resolve-Path "$PSScriptRoot\..\backend").Path
 $logPath = "$PSScriptRoot\..\tmp\jwt-stability-smoke"
 # 本脚本不调用 AI；业务服务启动要求内部令牌，使用一次性随机值。
 $aiToken = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+. "$PSScriptRoot\smoke-auth.ps1"
+# 登录密码 RSA 私钥：所有临时实例共用一把，和 JWT 共享密钥是同一个道理。
+$passwordRsaKey = New-SmokeRsaPrivateKey
 $instanceA = $null
 $instanceB = $null
 $restartedA = $null
@@ -87,7 +90,7 @@ function Start-TestInstance {
             "--management.health.rabbit.enabled=false",
             "--outbox.dispatch-delay-ms=60000",
             "--ai.jobs.dispatch-delay-ms=60000"
-        ) -Environment @{ JWT_SECRET = $Secret; AI_INTERNAL_TOKEN = $aiToken } `
+        ) -Environment @{ JWT_SECRET = $Secret; AI_INTERNAL_TOKEN = $aiToken; AUTH_PASSWORD_RSA_PRIVATE_KEY = $passwordRsaKey } `
             -WorkingDirectory $backendPath `
             -RedirectStandardOutput "$logPath\$Name-$Stamp.out.log" `
             -RedirectStandardError "$logPath\$Name-$Stamp.err.log" `
@@ -145,7 +148,7 @@ try {
         -ContentType "application/json" `
         -Body (@{
             username = $username
-            password = "Smoke123!"
+            password = Protect-SmokePassword "http://localhost:$InstanceAPort" "Smoke123!"
             email = "$username@example.com"
         } | ConvertTo-Json)
     $tokenA = $register.data.token
@@ -161,7 +164,8 @@ try {
         -ContentType "application/json" `
         -Body (@{
             username = $username
-            password = "Smoke123!"
+            # 故意用实例 A 的公钥加密、发给实例 B：私钥一致时 B 才能解开。
+            password = Protect-SmokePassword "http://localhost:$InstanceAPort" "Smoke123!"
         } | ConvertTo-Json)
     $tokenB = $login.data.token
     $reverseStatus = Get-ProtectedStatus $InstanceAPort $tokenB

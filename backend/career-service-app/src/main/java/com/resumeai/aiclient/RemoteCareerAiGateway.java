@@ -99,7 +99,7 @@ public class RemoteCareerAiGateway implements CareerAiGateway {
         String requestId = RequestIdContext.currentOrNew();
         if (!acquirePermit()) {
             record(endpoint, "busy", 0);
-            log.warn("event=ai_service_busy path={} requestId={} maxConcurrentCalls={}",
+            log.warn("AI 服务并发已满，拒绝本次调用：event=ai_service_busy path={} requestId={} maxConcurrentCalls={}",
                     path, requestId, properties.getMaxConcurrentCalls());
             throw new BusinessException(ErrorCode.AI_SERVICE_BUSY);
         }
@@ -122,7 +122,7 @@ public class RemoteCareerAiGateway implements CareerAiGateway {
             throw exception;
         } catch (Exception exception) {
             if (isTimeout(exception)) result = "timeout";
-            log.warn("event=ai_service_call_failed path={} requestId={} reason={} result={}",
+            log.warn("调用 AI 服务失败：event=ai_service_call_failed path={} requestId={} reason={} result={}",
                     path, requestId, exception.getClass().getSimpleName(), result);
             throw new BusinessException(ErrorCode.UPSTREAM_SERVICE_ERROR, "AI 服务暂时不可用");
         } finally {

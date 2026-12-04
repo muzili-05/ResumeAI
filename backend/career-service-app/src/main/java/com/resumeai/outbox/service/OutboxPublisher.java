@@ -35,7 +35,7 @@ import java.util.concurrent.TimeUnit;
 )
 @RequiredArgsConstructor
 @Slf4j
-public class OutboxPublisher {
+public class    OutboxPublisher {
     private static final int MAX_ERROR_LENGTH = 500;
 
     private final OutboxEventMapper mapper;
@@ -53,7 +53,7 @@ public class OutboxPublisher {
                 now
         );
         if (recovered > 0) {
-            log.warn("event=outbox_stale_recovered count={}", recovered);
+            log.warn("回收卡住的 Outbox 事件：event=outbox_stale_recovered count={}", recovered);
         }
 
         String claimToken = UUID.randomUUID().toString();
@@ -99,7 +99,7 @@ public class OutboxPublisher {
             if (mapper.markSent(event.getId(), claimToken, LocalDateTime.now()) != 1) {
                 throw new IllegalStateException("Outbox 状态已变化，无法标记发送成功");
             }
-            log.info("event=outbox_sent eventId={} eventType={} aggregateId={}",
+            log.info("Outbox 事件已发到 MQ：event=outbox_sent eventId={} eventType={} aggregateId={}",
                     event.getEventId(), event.getEventType(), event.getAggregateId());
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
@@ -142,7 +142,7 @@ public class OutboxPublisher {
         failureService.recordFailure(
                 event, claimToken, status, nextTime, error, now, terminal
         );
-        log.warn("event=outbox_publish_failed eventId={} attempt={} terminal={} reason={}",
+        log.warn("Outbox 事件发送失败：event=outbox_publish_failed eventId={} attempt={} terminal={} reason={}",
                 event.getEventId(), nextAttempt, terminal, error);
     }
 

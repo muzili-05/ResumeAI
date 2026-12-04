@@ -59,11 +59,11 @@ public class UserAccountServiceImpl extends ServiceImpl<UserMapper, UserEntity> 
         try {
             save(entity);
         } catch (DuplicateKeyException ignored) {
-            log.info("event=user_registration_rejected reason=duplicate_username username={}", normalizedUsername);
+            log.info("注册被拒，用户名已存在：event=user_registration_rejected reason=duplicate_username username={}", normalizedUsername);
             throw new BusinessException(ErrorCode.USERNAME_ALREADY_EXISTS);
         }
 
-        log.info("event=user_registered userId={} username={}", entity.getId(), normalizedUsername);
+        log.info("用户注册成功：event=user_registered userId={} username={}", entity.getId(), normalizedUsername);
 
         return toAccount(entity);
     }
@@ -80,17 +80,16 @@ public class UserAccountServiceImpl extends ServiceImpl<UserMapper, UserEntity> 
     public UserAccount authenticate(String username, String password) {
         Optional<UserEntity> found = findEntity(normalizeUsername(username));
         if (found.isEmpty()) {
-            // Perform BCrypt work even for an unknown username to reduce account-enumeration timing differences.
+            // 用户名不存在时也跑一次 BCrypt，让“用户不存在”和“密码错误”耗时相近，防止靠响应时间探测哪些用户名已注册。
             passwordEncoder.matches(password, DUMMY_PASSWORD_HASH);
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
         }
         UserEntity entity = found.get();
         if (!passwordEncoder.matches(password, entity.getPassword())) {
-            log.info("event=user_authentication_failed reason=invalid_credentials username={}", entity.getUsername());
+            log.info("登录失败，用户名或密码错误：event=user_authentication_failed reason=invalid_credentials username={}", entity.getUsername());
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
         }
-
-        log.info("event=user_authenticated userId={} username={}", entity.getId(), entity.getUsername());
+        log.info("登录成功：event=user_authenticated userId={} username={}", entity.getId(), entity.getUsername());
         return toAccount(entity);
     }
 
@@ -107,6 +106,23 @@ public class UserAccountServiceImpl extends ServiceImpl<UserMapper, UserEntity> 
         }
 
         return findEntity(normalizeUsername(username)).map(this::toAccount);
+    }
+
+    @Override
+    public UserAccount updateNickname(String username, String nickname) {
+        Optional<UserEntity> found = findEntity(username);
+        if (found.isEmpty()) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
+        String trimmedNickname = nickname.trim();
+        UserEntity userEntity = found.get();
+
+        userEntity.setNickname(trimmedNickname);
+
+        updateById(userEntity);
+        log.info("昵称已修改：event=user_nickname_updated userId={} username={}", userEntity.getId(), username);
+
+        return toAccount(userEntity);
     }
 
     private Optional<UserEntity> findEntity(String username) {
@@ -127,6 +143,6 @@ public class UserAccountServiceImpl extends ServiceImpl<UserMapper, UserEntity> 
     }
 
     private UserAccount toAccount(UserEntity entity) {
-        return new UserAccount(entity.getId(), entity.getUsername(), entity.getEmail());
+        return new UserAccount(entity.getId(), entity.getUsername(), entity.getNickname(), entity.getEmail());
     }
 }

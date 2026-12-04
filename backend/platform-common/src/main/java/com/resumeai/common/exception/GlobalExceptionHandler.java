@@ -60,7 +60,6 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler({
             MethodArgumentTypeMismatchException.class,
-            HttpMessageNotReadableException.class,
             ServletRequestBindingException.class,
             MissingServletRequestPartException.class,
             HandlerMethodValidationException.class,
@@ -71,6 +70,20 @@ public class GlobalExceptionHandler {
                 ErrorCode.VALIDATION_FAILED,
                 ErrorCode.VALIDATION_FAILED.getDefaultMessage()
         );
+    }
+
+    /**
+     * 请求体读取失败时返回 400；反序列化器主动抛出的业务异常（如密码解密失败）保留它自己的提示。
+     *
+     * @param exception Jackson 读取请求体失败的包装异常
+     * @return 参数校验失败响应
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnreadableBody(HttpMessageNotReadableException exception) {
+        if (exception.getMostSpecificCause() instanceof BusinessException businessException) {
+            return handleBusinessException(businessException);
+        }
+        return response(ErrorCode.VALIDATION_FAILED, ErrorCode.VALIDATION_FAILED.getDefaultMessage());
     }
 
     /**
@@ -104,7 +117,7 @@ public class GlobalExceptionHandler {
             Exception exception,
             HttpServletRequest request
     ) {
-        log.error("Unhandled exception on {} {}", request.getMethod(), request.getRequestURI(), exception);
+        log.error("未处理的异常：{} {}", request.getMethod(), request.getRequestURI(), exception);
         return response(ErrorCode.INTERNAL_ERROR, ErrorCode.INTERNAL_ERROR.getDefaultMessage());
     }
 

@@ -33,6 +33,7 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Objects;
 import java.util.Set;
@@ -62,6 +63,12 @@ public class AiCareerServiceImpl implements AiCareerService {
             "抗压", "沟通", "责任心", "团队协作", "学习能力", "自驱", "表达能力",
             "communication", "teamwork", "pressure", "responsibility"
     );
+    private static final List<String> NON_TECHNICAL_REQUIREMENT_TERMS = java.util.stream.Stream.concat(
+            NON_TECHNICAL_MATCH_TERMS.stream(),
+            java.util.stream.Stream.of("学历", "本科", "硕士", "专业", "年以上", "年经验", "带团队", "团队合作", "英语")
+    ).toList();
+    private static final Map<String, Integer> PRIORITY_WEIGHTS = Map.of("MUST", 3, "IMPORTANT", 2, "BONUS", 1);
+    private static final Map<String, Double> STATUS_CREDITS = Map.of("MATCHED", 1.0, "PARTIAL", 0.5, "UNKNOWN", 0.0);
     private static final List<String> LOW_INFORMATION_ANSWER_TERMS = List.of(
             "不知道", "不清楚", "不会", "不了解", "没做过", "没有经验", "没经验",
             "随便", "无可奉告", "不知道怎么回答", "i don't know", "idk"
@@ -75,7 +82,7 @@ public class AiCareerServiceImpl implements AiCareerService {
 
     /** 与模型网关共享总长度预算，独立构造服务时沿用默认值。 */
     @Autowired(required = false)
-    void setModelGatewayProperties(ModelGatewayProperties properties) {
+    public void setModelGatewayProperties(ModelGatewayProperties properties) {
         this.modelGatewayProperties = properties;
     }
 
@@ -96,7 +103,7 @@ public class AiCareerServiceImpl implements AiCareerService {
     private String untrusted(String useCase, String source, String content) {
         List<String> hits = UntrustedInput.detectInjection(content);
         if (!hits.isEmpty()) {
-            log.warn("event=prompt_injection_suspected useCase={} source={} rules={}", useCase, source, hits);
+            log.warn("疑似提示词注入：event=prompt_injection_suspected useCase={} source={} rules={}", useCase, source, hits);
             if (metrics != null) metrics.promptInjectionSuspected(useCase, source);
         }
         return UntrustedInput.wrap(source, content);
@@ -137,14 +144,18 @@ public class AiCareerServiceImpl implements AiCareerService {
                 requirementAnalyses 中每项字段为 requirementId、requirementText、priority(MUST/IMPORTANT/BONUS)、status(MATCHED/PARTIAL/UNKNOWN)、declaredLevel、reason、criteria。
                 criteria 中每项字段为 criterionId、criterionText、status(MATCHED/PARTIAL/UNKNOWN)、evidenceIds、closestSourceText、matchedTerms、missingTerms、reason。
                 evidence 中每项字段为 evidenceId、sectionName、sourceText、sourceStart、sourceEnd。sourceText 必须逐字引用简历原文，禁止改写；sourceStart/sourceEnd 可填 0，服务端会重新定位。
-                必须把每条 JD 技术要求拆成可独立核对的子要求，并说明已有证据和未说明部分。外部知识只帮助理解术语，不能作为候选人证据。不得虚构经历；没有原文证据时 status 必须为 UNKNOWN，evidenceIds 为空。
+                把每条 JD 技术要求拆成可独立核对的子要求，并说明已有证据和未说明部分。只拆要求原文里写出的内容，不补原文没写的深度、规模或场景要求；“A 或 B”“A/B”“至少一种”算一条子要求，满足其一即可。要求里的工作年限、学历不作为子要求核对，但这条要求本身和其中的技术词照常保留、照常拆分。
+                子要求 status 判定：简历中有使用该技术或做过该事情的具体经历（项目、职责、结果）为 MATCHED；只在技能栏或名词列表里出现、没有具体经历为 PARTIAL；简历中找不到为 UNKNOWN。“了解、熟悉、精通、大流量、高并发”这类程度词不单独拆成子要求，也不因程度描述不够而判 PARTIAL。
+                外部知识只帮助理解术语，不能作为候选人证据。不得虚构经历；没有原文证据时 status 必须为 UNKNOWN，evidenceIds 为空。
                 score、matchedSkills、missingSkills 只能依据编程语言、框架、数据库、中间件、云原生和开发工具等技术栈计算；软技能、学历、工作年限不参与技术匹配分。
+                optimizedSummary 和 rewrittenHighlights 是可以直接写进简历的文字，只写简历中已有的经历；缺失项、评价和建议只写进 suggestions。
                 """;
         int inputBudget = ragInputBudget();
         String user = "逐项比较下面 JD 与简历中的技术要求，返回可追溯到原文的匹配证据和技术补强建议。\n"
                 + untrusted("resume_optimize", UntrustedInput.JOB_DESCRIPTION, limit(jobDescription, inputBudget / 3)) + "\n"
                 + untrusted("resume_optimize", UntrustedInput.RESUME, limit(resumeText, inputBudget - inputBudget / 3));
-        return ask("resume_optimize", system + UntrustedInput.POLICY + RagContextBuilder.KNOWLEDGE_POLICY, withKnowledge(user, jobDescription), 2_400, 0.1, ResumeOptimization.class,
+        // 逐条要求拆子要求并附证据，输出很长；2400 时多数响应在 JSON 中间被截断而整条降级。温度 0：同一份简历多次分析的分数要一致
+        return ask("resume_optimize", system + UntrustedInput.POLICY + RagContextBuilder.KNOWLEDGE_POLICY, withKnowledge(user, jobDescription), 8_000, 0, ResumeOptimization.class,
                 value -> normalizeOptimization(value, resumeText, jobDescription),
                 () -> fallbackOptimization(resumeText, jobDescription));
     }
@@ -234,10 +245,10 @@ public class AiCareerServiceImpl implements AiCareerService {
             try {
                 return normalizer.apply(readAiResponse(content.get(), type));
             } catch (Exception exception) {
-                log.warn("Unable to normalize DeepSeek JSON response; using local fallback", exception);
+                log.warn("DeepSeek 返回的 JSON 无法规范化，改用本地兜底结果", exception);
             }
         }
-        log.warn("event=ai_fallback_used responseType={}", type.getSimpleName());
+        log.warn("AI 结果不可用，改用兜底结果：event=ai_fallback_used responseType={}", type.getSimpleName());
         return fallback.get();
     }
 
@@ -398,12 +409,13 @@ public class AiCareerServiceImpl implements AiCareerService {
                 .collect(java.util.stream.Collectors.toSet());
         List<RequirementAnalysis> requirements = normalizeRequirements(
                 value.requirementAnalyses(), evidenceIds);
+        int score = requirementScore(requirements, match.score());
         if (requirements.isEmpty()) {
             requirements = fallbackRequirements(resumeText, jobDescription, match, evidence);
         }
         recordUnsupportedClaims("resume_optimize", resumeText, value.optimizedSummary(), value.rewrittenHighlights());
         return new ResumeOptimization(
-                match.score(),
+                score,
                 match.matched(),
                 match.missing(),
                 textOrDefault(value.optimizedSummary(), "请突出与目标岗位相关的真实项目经历。"),
@@ -415,25 +427,44 @@ public class AiCareerServiceImpl implements AiCareerService {
         );
     }
 
+    /** 只保留能在简历原文中定位到的证据，并把引用换成原文片段和真实位置。 */
     private List<EvidenceReference> normalizeEvidence(List<EvidenceReference> values, String resumeText) {
         if (values == null || resumeText == null) return List.of();
         List<EvidenceReference> result = new ArrayList<>();
         Set<String> ids = new LinkedHashSet<>();
         for (EvidenceReference value : values) {
             if (value == null || isBlank(value.evidenceId()) || isBlank(value.sourceText())) continue;
-            String quote = value.sourceText().trim();
-            int start = resumeText.indexOf(quote);
-            if (start < 0 || !ids.add(value.evidenceId().trim())) continue;
+            int[] range = locateIgnoringWhitespace(resumeText, value.sourceText());
+            if (range == null || !ids.add(value.evidenceId().trim())) continue;
             result.add(new EvidenceReference(
                     value.evidenceId().trim(),
                     textOrDefault(value.sectionName(), "简历原文"),
-                    quote,
-                    start,
-                    start + quote.length()
+                    resumeText.substring(range[0], range[1]),
+                    range[0],
+                    range[1]
             ));
             if (result.size() >= 40) break;
         }
         return List.copyOf(result);
+    }
+
+    /**
+     * 原文和引用都去掉空白后查找引用，返回它在原文中的 [起, 止) 位置，找不到返回 null。
+     * PDF 抽出的简历会在句子中间硬换行，模型引用整句时常把换行删掉或换成空格，精确查找会把真实证据丢掉。
+     */
+    private static int[] locateIgnoringWhitespace(String text, String quote) {
+        StringBuilder compact = new StringBuilder(text.length());
+        int[] origin = new int[text.length()];
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (Character.isWhitespace(c)) continue;
+            origin[compact.length()] = i;
+            compact.append(c);
+        }
+        String target = quote.replaceAll("\\p{javaWhitespace}+", "");
+        int start = compact.indexOf(target);
+        if (start < 0) return null;
+        return new int[]{origin[start], origin[start + target.length() - 1] + 1};
     }
 
     private List<RequirementAnalysis> normalizeRequirements(
@@ -504,6 +535,26 @@ public class AiCareerServiceImpl implements AiCareerService {
             return "PARTIAL";
         }
         return normalizeMatchStatus(value, List.of());
+    }
+
+    /** 按核对后的技术要求加权计分（MUST 3、IMPORTANT 2、BONUS 1；MATCHED 1、PARTIAL 0.5）；没有可计分的技术要求时沿用关键词匹配分。 */
+    private int requirementScore(List<RequirementAnalysis> requirements, int keywordScore) {
+        double weighted = 0;
+        int totalWeight = 0;
+        for (RequirementAnalysis requirement : requirements) {
+            if (!isTechnicalRequirement(requirement.requirementText())) continue;
+            int weight = PRIORITY_WEIGHTS.get(requirement.priority());
+            weighted += weight * STATUS_CREDITS.getOrDefault(requirement.status(), 0.0);
+            totalWeight += weight;
+        }
+        return totalWeight == 0 ? keywordScore : (int) Math.round(weighted * 100 / totalWeight);
+    }
+
+    /** 只提到软技能、学历或年限而没有技术词的要求不参与技术匹配分；“3 年以上 Java 经验”含技术词，仍计分。 */
+    private boolean isTechnicalRequirement(String requirementText) {
+        String lower = requirementText.toLowerCase(Locale.ROOT);
+        return NON_TECHNICAL_REQUIREMENT_TERMS.stream().noneMatch(lower::contains)
+                || KNOWN_SKILLS.stream().anyMatch(skill -> containsSkill(lower, skill));
     }
 
     private String normalizePriority(String value) {
@@ -983,7 +1034,7 @@ public class AiCareerServiceImpl implements AiCareerService {
         claims.addAll(safeList(highlights));
         FaithfulnessChecker.Report report = FaithfulnessChecker.check(resumeText, claims, KNOWN_SKILLS);
         if (report.supported()) return;
-        log.warn("event=unsupported_claims useCase={} claims={} unsupportedClaims={} numbers={} terms={}",
+        log.warn("AI 输出含简历里找不到依据的内容：event=unsupported_claims useCase={} claims={} unsupportedClaims={} numbers={} terms={}",
                 useCase, report.claims(), report.findings().size(), report.unsupportedNumbers(), report.unsupportedTerms());
         if (metrics != null) {
             if (report.unsupportedNumbers() > 0) metrics.unsupportedClaims(useCase, "number", report.unsupportedNumbers());
@@ -1052,7 +1103,7 @@ public class AiCareerServiceImpl implements AiCareerService {
         try {
             return objectMapper.writeValueAsString(value == null ? List.of() : value);
         } catch (Exception exception) {
-            log.warn("Unable to serialize interview history; using an empty JSON array", exception);
+            log.warn("面试历史序列化失败，改用空 JSON 数组", exception);
             return "[]";
         }
     }

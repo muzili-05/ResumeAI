@@ -128,7 +128,8 @@ try {
     $env:AI_MODEL_PROVIDER = 'local-demo'
     $env:RAG_ENABLED = 'false'
     $env:SERVER_PORT = [string]$AiPort
-    $aiProcess = Start-Process java -ArgumentList '-jar', $aiJar -WorkingDirectory $backend `
+    # JDK 17 在中文 Windows 上默认按 GBK 写日志，重定向到文件后用 UTF-8 打开会乱码，所以三个进程都显式指定 UTF-8。
+    $aiProcess = Start-Process java -ArgumentList '-Dfile.encoding=UTF-8', '-jar', $aiJar -WorkingDirectory $backend `
         -RedirectStandardOutput $aiOut -RedirectStandardError $aiError -WindowStyle Hidden -PassThru
     Wait-HttpHealth $AiPort 'career-ai-service'
 
@@ -136,7 +137,7 @@ try {
     $env:SERVER_PORT = [string]$BusinessPort
     # 有 Worker 时业务进程只发布 Outbox，不消费解析队列。
     $env:RESUME_CONSUMER_ENABLED = if ($WithWorker) { 'false' } else { 'true' }
-    $businessProcess = Start-Process java -ArgumentList '-jar', $businessJar -WorkingDirectory $backend `
+    $businessProcess = Start-Process java -ArgumentList '-Dfile.encoding=UTF-8', '-jar', $businessJar -WorkingDirectory $backend `
         -RedirectStandardOutput $businessOut -RedirectStandardError $businessError -WindowStyle Hidden -PassThru
     Wait-HttpHealth $BusinessPort 'career-service'
 
@@ -145,7 +146,7 @@ try {
             [Environment]::SetEnvironmentVariable($entry.Key, $entry.Value, 'Process')
         }
         $env:SERVER_PORT = [string]$WorkerPort
-        $workerProcess = Start-Process java -ArgumentList '-jar', $businessJar -WorkingDirectory $backend `
+        $workerProcess = Start-Process java -ArgumentList '-Dfile.encoding=UTF-8', '-jar', $businessJar -WorkingDirectory $backend `
             -RedirectStandardOutput $workerOut -RedirectStandardError $workerError -WindowStyle Hidden -PassThru
         Wait-HttpHealth $WorkerPort 'resume-worker'
     }
@@ -166,7 +167,9 @@ try {
     if ($null -ne $aiProcess -and -not $aiProcess.HasExited) { Stop-Process -Id $aiProcess.Id }
     throw
 } finally {
+    # 原本没有的变量要删掉：PowerShell 把 $null 传给 .NET 时会变成空字符串，留下空值变量，下次在同一窗口启动时 Spring 绑定 FLYWAY_ENABLED 等布尔配置会失败。
     foreach ($name in $saved.Keys) {
-        [Environment]::SetEnvironmentVariable($name, $saved[$name], 'Process')
+        if ($null -eq $saved[$name]) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
+        else { [Environment]::SetEnvironmentVariable($name, $saved[$name], 'Process') }
     }
 }

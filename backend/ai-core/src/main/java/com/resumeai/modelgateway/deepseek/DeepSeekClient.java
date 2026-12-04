@@ -61,10 +61,10 @@ public class DeepSeekClient {
     @PostConstruct
     void logConfigurationStatus() {
         if (apiKey == null || apiKey.isBlank()) {
-            log.warn("event=deepseek_disabled reason=api_key_missing fallback=LOCAL_DEMO");
+            log.warn("未配置 API Key，DeepSeek 停用，改用本地演示：event=deepseek_disabled reason=api_key_missing fallback=LOCAL_DEMO");
             return;
         }
-        log.info("event=deepseek_configured model={}", model);
+        log.info("DeepSeek 已配置：event=deepseek_configured model={}", model);
     }
 
     /**
@@ -124,18 +124,18 @@ public class DeepSeekClient {
                     .retrieve()
                     .body(JsonNode.class);
             if (response == null) {
-                log.warn("event=deepseek_empty_response model={} reason=response_body_missing", model);
+                log.warn("DeepSeek 响应体为空：event=deepseek_empty_response model={} reason=response_body_missing", model);
                 return Optional.empty();
             }
             String content = response.at("/choices/0/message/content").textValue();
             if (content == null || content.isBlank()) {
-                log.warn("event=deepseek_empty_response model={} reason=message_content_missing", model);
+                log.warn("DeepSeek 返回内容为空：event=deepseek_empty_response model={} reason=message_content_missing", model);
                 return Optional.empty();
             }
             return Optional.of(new DeepSeekChatResult(content, readProviderUsage(response)));
         } catch (RestClientResponseException exception) {
             log.warn(
-                    "event=deepseek_request_failed model={} status={} reason=http_error",
+                    "DeepSeek 请求失败，HTTP 错误：event=deepseek_request_failed model={} status={} reason=http_error",
                     model,
                     exception.getStatusCode().value()
             );
@@ -146,7 +146,7 @@ public class DeepSeekClient {
             return Optional.empty();
         } catch (Exception exception) {
             log.warn(
-                    "event=deepseek_request_failed model={} reason={}",
+                    "DeepSeek 请求失败：event=deepseek_request_failed model={} reason={}",
                     model,
                     exception.getClass().getSimpleName()
             );
@@ -165,7 +165,7 @@ public class DeepSeekClient {
         if (!isNonNegativeInteger(promptTokens)
                 || !isNonNegativeInteger(completionTokens)
                 || !isNonNegativeInteger(totalTokens)) {
-            log.warn("event=deepseek_usage_ignored model={} reason=usage_fields_missing_or_invalid", model);
+            log.warn("忽略缺失或无效的 token 用量：event=deepseek_usage_ignored model={} reason=usage_fields_missing_or_invalid", model);
             return null;
         }
         try {
@@ -175,7 +175,7 @@ public class DeepSeekClient {
                     totalTokens.intValue()
             );
         } catch (IllegalArgumentException exception) {
-            log.warn("event=deepseek_usage_ignored model={} reason={}", model, exception.getMessage());
+            log.warn("忽略无效的 token 用量：event=deepseek_usage_ignored model={} reason={}", model, exception.getMessage());
             return null;
         }
     }

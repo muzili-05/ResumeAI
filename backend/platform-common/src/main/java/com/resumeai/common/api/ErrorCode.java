@@ -34,6 +34,8 @@ public enum ErrorCode {
     RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "请求过于频繁，请稍后重试"),
     /** 限流存储暂时不可用，无法安全处理高成本请求。 */
     RATE_LIMIT_BACKEND_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "服务暂时繁忙，请稍后重试"),
+    /** 登录态存储（Redis）暂时不可用，无法判断是否已登录。 */
+    LOGIN_SESSION_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "登录状态服务暂时不可用，请稍后重试"),
     /** 外部服务或内部能力调用失败。 */
     UPSTREAM_SERVICE_ERROR(HttpStatus.BAD_GATEWAY, "上游服务暂时不可用"),
     /** 业务服务对 AI 服务的并发调用已达上限，快速失败以保护业务线程。 */

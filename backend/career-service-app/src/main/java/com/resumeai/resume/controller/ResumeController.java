@@ -13,6 +13,7 @@ import com.resumeai.resume.service.ResumeService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,9 +35,22 @@ import org.springframework.web.multipart.MultipartFile;
 @RequestMapping("/api/resumes")
 @RequiredArgsConstructor
 @Validated
+@Slf4j
 public class ResumeController {
     private final ResumeService resumeService;
     private final ResumeAnalysisService analysisService;
+
+    /**
+     * 重新解析当前用户一份解析失败的简历。
+     *
+     * @param id 简历编号
+     * @param authentication 当前登录用户身份
+     * @return 重置为解析中后的简历详情
+     */
+    @PostMapping("/{id}/reparse")
+    public ApiResponse<ResumeDetail> reparse(@PathVariable @Positive Long id, Authentication authentication) {
+        return ApiResponse.ok(resumeService.reparse(id, authentication.getName()));
+    }
 
     /**
      * 上传并创建一份待解析简历。

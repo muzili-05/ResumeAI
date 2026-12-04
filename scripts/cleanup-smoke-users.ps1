@@ -4,7 +4,7 @@
 按用户名精确清理冒烟脚本产生的测试数据：MySQL 行、上传文件与 Redis 键。
 
 .DESCRIPTION
-只接受冒烟脚本的隔离前缀（outbox_、jwt_smoke_、e2e_smoke_ 后接时间戳），其他用户名直接拒绝。
+只接受冒烟和压测脚本的隔离前缀（outbox_、jwt_smoke_、e2e_smoke_、load_test_ 后接时间戳），其他用户名直接拒绝。
 清理范围：面试轮次/会话、AI 任务、简历解析 Outbox 事件、简历、用户；
 backend/data/resumes 下对应的 UUID PDF；该用户的简历缓存与限流计数键。
 #>
@@ -21,7 +21,7 @@ $ErrorActionPreference = 'Stop'
 $resumeRoot = Join-Path (Resolve-Path "$PSScriptRoot\..\backend").Path 'data\resumes'
 
 foreach ($username in $Usernames) {
-    if ($username -cnotmatch '^(outbox|jwt_smoke|e2e_smoke)_\d{10,}$') {
+    if ($username -cnotmatch '^(outbox|jwt_smoke|e2e_smoke|load_test)_\d{10,}$') {
         throw "只允许清理冒烟脚本前缀的测试用户：$username"
     }
 }

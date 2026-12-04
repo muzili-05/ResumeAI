@@ -43,6 +43,7 @@ function Wait-Until([scriptblock]$Probe, [scriptblock]$Done, [int]$TimeoutSecond
 }
 
 . "$PSScriptRoot\smoke-pdf.ps1"
+. "$PSScriptRoot\smoke-auth.ps1"
 
 $health = Invoke-RestMethod "$BaseUrl/actuator/health" -TimeoutSec 5
 Assert-True ($health.status -eq 'UP') "业务服务健康：$BaseUrl"
@@ -62,7 +63,7 @@ if (-not $PdfPath) {
 try {
     $username = "e2e_smoke_$suffix"
     $register = Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/auth/register" -ContentType 'application/json' `
-        -Body (@{ username = $username; password = 'Smoke123!'; email = "$username@example.com" } | ConvertTo-Json)
+        -Body (@{ username = $username; password = (Protect-SmokePassword $BaseUrl 'Smoke123!'); email = "$username@example.com" } | ConvertTo-Json)
     $headers = @{ Authorization = "Bearer $($register.data.token)" }
     Assert-True (-not [string]::IsNullOrWhiteSpace($register.data.token)) "注册测试用户 $username"
 

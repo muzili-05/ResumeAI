@@ -38,4 +38,18 @@ public interface ResumeMapper extends BaseMapper<ResumeEntity> {
             @Param("errorMessage") String errorMessage,
             @Param("now") LocalDateTime now
     );
+
+    /** 把解析失败的简历重置为解析中；状态条件保证并发请求只有一个能成功，其余影响 0 行。 */
+    @Update("""
+            UPDATE resumes
+            SET status = 'PROCESSING',
+                error_message = NULL,
+                update_time = #{now}
+            WHERE id = #{resumeId}
+              AND status = 'FAILED'
+            """)
+    int resetFailedToProcessing(
+            @Param("resumeId") Long resumeId,
+            @Param("now") LocalDateTime now
+    );
 }

@@ -79,7 +79,7 @@ public class RedisResumeCacheService implements ResumeCacheService {
         try {
             redisTemplate.delete(key);
         } catch (DataAccessException exception) {
-            log.warn("Redis detail cache eviction failed; business data remains in MySQL: key={}", key, exception);
+            log.warn("Redis 详情缓存删除失败，业务数据仍以 MySQL 为准：key={}", key, exception);
         }
     }
 
@@ -149,11 +149,11 @@ public class RedisResumeCacheService implements ResumeCacheService {
             }
             return Optional.of(objectMapper.readValue(json, type));
         } catch (JsonProcessingException exception) {
-            log.warn("Invalid {} cache value; evicting it: key={}", cacheName, key, exception);
+            log.warn("{} 缓存值无效，删除该缓存：key={}", cacheName, key, exception);
             evictCorruptedValue(key);
             return Optional.empty();
         } catch (DataAccessException exception) {
-            log.warn("Redis {} cache read failed; falling back to source of truth: key={}", cacheName, key, exception);
+            log.warn("Redis {} 缓存读取失败，回源查询：key={}", cacheName, key, exception);
             return Optional.empty();
         }
     }
@@ -167,7 +167,7 @@ public class RedisResumeCacheService implements ResumeCacheService {
             int valueBytes = json.getBytes(StandardCharsets.UTF_8).length;
             if (valueBytes > properties.getMaxValueBytes()) {
                 log.debug(
-                        "Skipping oversized {} cache value: key={}, bytes={}, limit={}",
+                        "{} 缓存值过大，跳过写入：key={}, bytes={}, limit={}",
                         cacheName,
                         key,
                         valueBytes,
@@ -177,9 +177,9 @@ public class RedisResumeCacheService implements ResumeCacheService {
             }
             redisTemplate.opsForValue().set(key, json, ttlWithJitter(baseTtl));
         } catch (JsonProcessingException exception) {
-            log.warn("Unable to serialize {} cache value: key={}", cacheName, key, exception);
+            log.warn("{} 缓存值序列化失败：key={}", cacheName, key, exception);
         } catch (DataAccessException exception) {
-            log.warn("Redis {} cache write failed; response is still valid: key={}", cacheName, key, exception);
+            log.warn("Redis {} 缓存写入失败，不影响本次响应：key={}", cacheName, key, exception);
         }
     }
 
@@ -196,7 +196,7 @@ public class RedisResumeCacheService implements ResumeCacheService {
         try {
             redisTemplate.delete(key);
         } catch (DataAccessException exception) {
-            log.debug("Unable to evict corrupted Redis value: key={}", key, exception);
+            log.debug("删除损坏的 Redis 缓存值失败：key={}", key, exception);
         }
     }
 }

@@ -35,7 +35,7 @@ public class ResumeParsingConsumer {
                 : "resume-" + message.resumeId();
         MDC.put(RequestIdContext.MDC_KEY, requestId);
         try {
-            log.info("Resume parsing message received: resumeId={}", message.resumeId());
+            log.info("收到简历解析消息：resumeId={}", message.resumeId());
             processor.process(message.resumeId());
         } finally {
             MDC.remove(RequestIdContext.MDC_KEY);

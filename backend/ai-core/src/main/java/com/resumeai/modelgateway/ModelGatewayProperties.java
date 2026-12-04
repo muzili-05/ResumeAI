@@ -34,10 +34,11 @@ public class ModelGatewayProperties {
 
     /**
      * 单次用户 Prompt 最大字符数，防止前端误传超大文本导致不可控费用或超时。
+     * 简历分析只把约一半预算给简历，8000 时简历只剩 3934 字，长简历后半段的证据会被截掉。
      */
     @Min(500)
     @Max(20_000)
-    private int maxPromptChars = 8_000;
+    private int maxPromptChars = 16_000;
 
     /**
      * 输入 token 每 1000 个的成本微单位。默认 0 表示只记录 token，不估算费用。

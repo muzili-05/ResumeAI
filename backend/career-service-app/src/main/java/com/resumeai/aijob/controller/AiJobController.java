@@ -1,6 +1,7 @@
 package com.resumeai.aijob.controller;
 
 import com.resumeai.aijob.dto.AiJobResponse;
+import com.resumeai.aijob.dto.AiJobSummaryResponse;
 import com.resumeai.aijob.service.AiJobService;
 import com.resumeai.common.api.ApiResponse;
 import com.resumeai.resume.dto.AnalyzeResumeRequest;
@@ -14,7 +15,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * AI 后台任务创建、查询和重试接口。
@@ -37,6 +41,15 @@ public class AiJobController {
                 request.jobDescription(),
                 authentication.getName()
         ));
+    }
+
+    /** 列出某份简历最近的分析记录。 */
+    @GetMapping
+    public ApiResponse<List<AiJobSummaryResponse>> listByResume(
+            @RequestParam @Positive Long resumeId,
+            Authentication authentication
+    ) {
+        return ApiResponse.ok(service.listByResume(resumeId, authentication.getName()));
     }
 
     @GetMapping("/{id}")

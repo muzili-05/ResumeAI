@@ -33,7 +33,7 @@ public class ResumeAiApplication {
      * @param args 方法调用所需的 args 参数
      */
     public static void main(String[] args) {
-        log.info("event=service_starting application=career-service architecture=staged-two-service");
+        log.info("服务启动中：event=service_starting application=career-service architecture=staged-two-service");
         SpringApplication.run(ResumeAiApplication.class, args);
     }
 }

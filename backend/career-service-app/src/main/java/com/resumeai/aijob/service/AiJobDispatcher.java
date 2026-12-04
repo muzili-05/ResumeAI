@@ -50,6 +50,6 @@ public class AiJobDispatcher {
 
     private void submit(Long jobId) {
         try { executor.execute(() -> processor.process(jobId)); }
-        catch (TaskRejectedException exception) { log.warn("event=ai_job_dispatch_deferred jobId={} reason=executor_saturated", jobId); }
+        catch (TaskRejectedException exception) { log.warn("线程池已满，AI 任务延后派发：event=ai_job_dispatch_deferred jobId={} reason=executor_saturated", jobId); }
     }
 }
