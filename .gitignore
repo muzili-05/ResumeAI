@@ -35,3 +35,4 @@ frontend/src/**/*.tsbuildinfo
 /.verification/
 /output/
 /tmp/
+/.claude/launch.json
