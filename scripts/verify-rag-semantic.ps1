@@ -22,7 +22,16 @@ param(
     # 评测使用的 rag.min-score；小于 0 时读取 AI 服务 application.yml 中的默认值，保证评测的就是交付配置。
     [double]$MinScore = -1,
     # 阈值两侧的最小余量：正例预期文档最高分、无关问题过滤前最高分都必须与阈值相距至少该值。
+    # 小于 0 时只报告不阻塞：知识库扩到 v3 后正负例分数已交叉，纯向量阈值不存在正余量。
     [double]$MinMargin = 0.01,
+    # 章节级 Hit@3 下限，只对有章节标注的评测集（v3 起）有效；0 表示不检查。
+    [double]$MinSectionHitAt3 = 0,
+    # JD 要求覆盖率@JdTopK 下限，需要同时传 -JdQueryFile；0 表示不检查。
+    [double]$MinJdCoverage = 0,
+    # JD 检索评测（整段 JD 作查询，模拟简历优化和面试出题）；为空则不跑。interviewCases 需要 QueryFile 为 v3。
+    [string]$JdQueryFile = '',
+    # 线上 RAG_TOP_K 默认 5，片段都很短，5 条都会进入提示词。
+    [int]$JdTopK = 5,
     [switch]$SkipBuild
 )
 
@@ -69,6 +78,80 @@ function Get-RawCandidates([string]$Query) {
         -ContentType 'application/json' -Body $searchBody).result)
 }
 
+function Get-Expected($Item) {
+    # v3 起用 expected 列出可接受的 (source, section)；v1/v2 只有 expectedSource。
+    if ($Item.expected) { return @($Item.expected) }
+    return @([pscustomobject]@{ source = $Item.expectedSource; section = $null })
+}
+
+function Get-SectionMetrics($Rows) {
+    # 章节级指标只统计有章节标注的问题；同时给出这组问题的文档级 Hit@1 便于对照。
+    $labeled = @($Rows | Where-Object { $null -ne $_.SectionRank })
+    if ($labeled.Count -eq 0) { return $null }
+    $mrr = ($labeled | ForEach-Object { if ($_.SectionRank -gt 0) { 1.0 / $_.SectionRank } else { 0 } } | Measure-Object -Sum).Sum
+    return [ordered]@{
+        queries = $labeled.Count
+        hitAt1 = [math]::Round(@($labeled | Where-Object { $_.SectionRank -eq 1 }).Count / $labeled.Count, 4)
+        hitAt3 = [math]::Round(@($labeled | Where-Object { $_.SectionRank -ge 1 }).Count / $labeled.Count, 4)
+        mrrAt3 = [math]::Round($mrr / $labeled.Count, 4)
+        docHitAt1 = [math]::Round(@($labeled | Where-Object { $_.Rank -eq 1 }).Count / $labeled.Count, 4)
+    }
+}
+
+function Test-Accepted($Result, $Accept) {
+    # accept 的 sections 为空表示整份文档都算。
+    $source = [string]$Result.source
+    $leaf = (([string]$Result.section) -split ' > ')[-1]
+    return @($Accept | Where-Object {
+        $source -like "*$($_.source)" -and (-not $_.sections -or @($_.sections) -contains $leaf)
+    }).Count -gt 0
+}
+
+function Invoke-JdEvaluation($QueryById) {
+    $jdSet = Get-Content -LiteralPath $JdQueryFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    $jdRows = foreach ($jd in $jdSet.jds) {
+        $results = Search $jd.text $JdTopK
+        $covered = @($jd.items | Where-Object { $item = $_; @($results | Where-Object { Test-Accepted $_ $item.accept }).Count -gt 0 })
+        $noise = @($results | Where-Object { $result = $_; @($jd.items | Where-Object { Test-Accepted $result $_.accept }).Count -eq 0 })
+        [pscustomobject]@{
+            Id = $jd.id
+            Covered = $covered.Count
+            Denominator = [math]::Min(@($jd.items).Count, $JdTopK)
+            Returned = $results.Count
+            Noise = $noise.Count
+            Missed = @($jd.items | Where-Object { $covered -notcontains $_ } | ForEach-Object { $_.name })
+            Results = @($results | ForEach-Object { "$([IO.Path]::GetFileName([string]$_.source)) # $(([string]$_.section -split ' > ')[-1])" })
+        }
+    }
+    $interviewRows = foreach ($case in @($jdSet.interviewCases)) {
+        $question = $QueryById[$case.questionId]
+        if ($null -eq $question) { continue }
+        $jdText = ($jdSet.jds | Where-Object { $_.id -eq $case.jd }).text
+        $results = Search "$($question.query) $jdText" $JdTopK
+        $rank = 0
+        for ($i = 0; $i -lt $results.Count; $i++) {
+            $leaf = (([string]$results[$i].section) -split ' > ')[-1]
+            if (@($question.expected | Where-Object { [string]$results[$i].source -like "*$($_.source)" -and $leaf -eq $_.section }).Count -gt 0) { $rank = $i + 1; break }
+        }
+        [pscustomobject]@{ Id = $case.id; QuestionId = $case.questionId; Jd = $case.jd; Rank = $rank }
+    }
+    $coverage = ($jdRows | Measure-Object Covered -Sum).Sum / ($jdRows | Measure-Object Denominator -Sum).Sum
+    $returned = ($jdRows | Measure-Object Returned -Sum).Sum
+    $summary = [ordered]@{
+        querySet = $jdSet.version
+        topK = $JdTopK
+        coverageAtK = [math]::Round($coverage, 4)
+        noiseRate = if ($returned -gt 0) { [math]::Round(($jdRows | Measure-Object Noise -Sum).Sum / $returned, 4) } else { $null }
+        interviewHitAtK = if (@($interviewRows).Count -gt 0) { [math]::Round(@($interviewRows | Where-Object { $_.Rank -gt 0 }).Count / @($interviewRows).Count, 4) } else { $null }
+        interviewMrr = if (@($interviewRows).Count -gt 0) { [math]::Round(($interviewRows | ForEach-Object { if ($_.Rank -gt 0) { 1.0 / $_.Rank } else { 0 } } | Measure-Object -Sum).Sum / @($interviewRows).Count, 4) } else { $null }
+        jds = $jdRows
+        interviews = $interviewRows
+    }
+    Write-Host ("JD 检索：要求覆盖率@{0} {1:P1}  噪声率 {2:P1}  面试题命中@{0} {3:P1}  MRR {4:N2}" -f $JdTopK, $summary.coverageAtK, $summary.noiseRate, $summary.interviewHitAtK, $summary.interviewMrr)
+    $jdRows | ForEach-Object { Write-Host ("  {0,-18} {1}/{2}  漏：{3}" -f $_.Id, $_.Covered, $_.Denominator, ($_.Missed -join '、')) }
+    return $summary
+}
+
 function Get-PointCount {
     $body = @{ exact = $true } | ConvertTo-Json
     return [int](Invoke-RestMethod -Method POST "$QdrantUrl/collections/$Collection/points/count" `
@@ -95,13 +178,13 @@ function Wait-Healthy([int]$Port, [System.Diagnostics.Process]$Process) {
     throw "AI 服务未在 60 秒内健康启动"
 }
 
-function Search([string]$Query) {
+function Search([string]$Query, [int]$K = $TopK) {
     $headers = @{
         'X-Internal-Service-Token' = $token
         'X-Request-Id' = [Guid]::NewGuid().ToString()
         'X-Request-Deadline-Epoch-Ms' = [string]([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + 30000)
     }
-    $body = @{ query = $Query; topK = $TopK } | ConvertTo-Json
+    $body = @{ query = $Query; topK = $K } | ConvertTo-Json
     $response = Invoke-RestMethod -Method POST "http://127.0.0.1:$AiPort/internal/v1/rag/search" `
         -Headers $headers -ContentType 'application/json; charset=utf-8' `
         -Body ([Text.Encoding]::UTF8.GetBytes($body))
@@ -155,17 +238,29 @@ try {
     $evaluation = Get-Content -LiteralPath $QueryFile -Raw -Encoding UTF8 | ConvertFrom-Json
     $rows = foreach ($item in $evaluation.queries) {
         $results = Search $item.query
+        $expected = Get-Expected $item
         $rank = 0
+        $sectionRank = 0
         for ($i = 0; $i -lt $results.Count; $i++) {
-            if ([string]$results[$i].source -like "*$($item.expectedSource)") { $rank = $i + 1; break }
+            $source = [string]$results[$i].source
+            $section = [string]$results[$i].section
+            if ($rank -eq 0 -and @($expected | Where-Object { $source -like "*$($_.source)" }).Count -gt 0) { $rank = $i + 1 }
+            if ($sectionRank -eq 0 -and @($expected | Where-Object {
+                    $_.section -and $source -like "*$($_.source)" -and ($section -eq $_.section -or $section.EndsWith(" > $($_.section)"))
+                }).Count -gt 0) { $sectionRank = $i + 1 }
         }
         [pscustomobject]@{
             Id = $item.id
-            Expected = $item.expectedSource
+            Subset = $item.subset
+            Type = $item.type
+            Expected = ($expected | ForEach-Object { $_.source } | Select-Object -Unique) -join ' | '
+            ExpectedSection = ($expected | Where-Object { $_.section } | ForEach-Object { $_.section }) -join ' | '
             Rank = $rank
+            SectionRank = if (@($expected | Where-Object { $_.section }).Count -gt 0) { $sectionRank } else { $null }
             Top1 = if ($results.Count -gt 0) { [IO.Path]::GetFileName([string]$results[0].source) } else { '(无结果)' }
             Top1Section = if ($results.Count -gt 0) { $results[0].section } else { $null }
             Top1Score = if ($results.Count -gt 0) { [math]::Round([double]$results[0].score, 4) } else { $null }
+            Returned = @($results | ForEach-Object { "$([IO.Path]::GetFileName([string]$_.source)) # $(([string]$_.section -split ' > ')[-1])" })
             Query = $item.query
         }
     }
@@ -175,6 +270,7 @@ try {
         $results = Search $item.query
         [pscustomobject]@{
             Id = $item.id
+            Kind = $item.kind
             Returned = $results.Count
             TopScore = if ($results.Count -gt 0) { [math]::Round([double]$results[0].score, 4) } else { $null }
             Query = $item.query
@@ -184,7 +280,11 @@ try {
 
     # 阈值余量：绕过阈值测量正例在预期文档上的最高分、无关问题的最高分。
     $positiveRaw = foreach ($item in $evaluation.queries) {
-        $hit = Get-RawCandidates $item.query | Where-Object { [string]$_.payload.source -like "*$($item.expectedSource)" } | Select-Object -First 1
+        $sources = @(Get-Expected $item | ForEach-Object { $_.source })
+        $hit = Get-RawCandidates $item.query | Where-Object {
+            $candidate = [string]$_.payload.source
+            @($sources | Where-Object { $candidate -like "*$_" }).Count -gt 0
+        } | Select-Object -First 1
         [pscustomobject]@{ Id = $item.id; Score = if ($hit) { [double]$hit.score } else { 0.0 } }
     }
     $negativeRaw = foreach ($item in @($evaluation.negativeQueries)) {
@@ -200,8 +300,22 @@ try {
     $hitAt1 = @($rows | Where-Object { $_.Rank -eq 1 }).Count / $total
     $hitAt3 = @($rows | Where-Object { $_.Rank -ge 1 -and $_.Rank -le 3 }).Count / $total
     $mrr = ($rows | ForEach-Object { if ($_.Rank -gt 0) { 1.0 / $_.Rank } else { 0 } } | Measure-Object -Sum).Sum / $total
+    $sectionMetrics = Get-SectionMetrics $rows
+    $groupMetrics = [ordered]@{}
+    foreach ($field in @('Subset', 'Type')) {
+        $rows | Where-Object { $_.$field } | Group-Object $field | ForEach-Object {
+            $groupMetrics["$($field.ToLower()):$($_.Name)"] = Get-SectionMetrics $_.Group
+        }
+    }
+    $jdSummary = $null
+    if ($JdQueryFile) {
+        $queryById = @{}
+        $evaluation.queries | ForEach-Object { $queryById[$_.id] = $_ }
+        $jdSummary = Invoke-JdEvaluation $queryById
+    }
     $report = [ordered]@{
         evaluatedAt = [DateTimeOffset]::Now.ToString('O')
+        jd = $jdSummary
         querySet = $evaluation.version
         collection = $Collection
         embeddingModel = 'bge-m3'
@@ -211,6 +325,8 @@ try {
         hitAt1 = [math]::Round($hitAt1, 4)
         hitAt3 = [math]::Round($hitAt3, 4)
         mrrAt3 = [math]::Round($mrr, 4)
+        section = $sectionMetrics
+        groups = $groupMetrics
         negativeQueries = @($negativeRows).Count
         negativeFalseRecalls = $falseRecalls
         minScore = $threshold
@@ -226,21 +342,33 @@ try {
         rawNegativeScores = $negativeRaw
     }
     $reportPath = Join-Path $outputDir 'semantic-report.json'
-    $report | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $reportPath -Encoding UTF8
+    $report | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $reportPath -Encoding UTF8
 
     $rows | Format-Table Id, Rank, Top1Score, Top1, Top1Section -AutoSize | Out-String -Width 200 | Write-Host
     $rows | Group-Object Expected | ForEach-Object {
         $top1 = @($_.Group | Where-Object { $_.Rank -eq 1 }).Count
         Write-Host ("  {0,-34} Hit@1 {1}/{2}" -f $_.Name, $top1, $_.Count)
     }
-    $misses = @($rows | Where-Object { $_.Rank -ne 1 })
+    $misses = @($rows | Where-Object { $_.Rank -ne 1 -or ($null -ne $_.SectionRank -and $_.SectionRank -ne 1) })
     if ($misses.Count -gt 0) {
-        Write-Host '未排第一的问题：'
-        $misses | ForEach-Object { Write-Host "  [$($_.Id)] 期望 $($_.Expected)，排名 $($_.Rank)，第一条 $($_.Top1)：$($_.Query)" }
+        Write-Host '未排第一的问题（文档或章节）：'
+        $misses | ForEach-Object {
+            $sectionText = if ($null -ne $_.SectionRank) { "，章节排名 $($_.SectionRank)，第一条章节 $((([string]$_.Top1Section) -split ' > ')[-1])" } else { '' }
+            Write-Host "  [$($_.Id)] 期望 $($_.Expected)，排名 $($_.Rank)$sectionText，第一条 $($_.Top1)：$($_.Query)"
+        }
     }
     if (@($negativeRows).Count -gt 0) {
         Write-Host ("无关问题误召回 {0}/{1}（阈值 {2} 过滤后）" -f $falseRecalls, @($negativeRows).Count, $threshold)
         Write-Host ("阈值余量：正例预期文档最低 {0:N3}（{1}）高出阈值 {2:N3}；无关问题最高 {3:N3}（{4}）低于阈值 {5:N3}" -f $weakestPositive.Score, $weakestPositive.Id, $marginAbove, $strongestNegative.Score, $strongestNegative.Id, $marginBelow)
+    }
+    if ($null -ne $sectionMetrics) {
+        Write-Host ("章节级：Hit@1={0:P1}  Hit@3={1:P1}  MRR@3={2:N3}（{3} 条有章节标注）" -f $sectionMetrics.hitAt1, $sectionMetrics.hitAt3, $sectionMetrics.mrrAt3, $sectionMetrics.queries)
+        foreach ($entry in $groupMetrics.GetEnumerator()) {
+            Write-Host ("  {0,-18} 章节 Hit@1 {1:P1}  Hit@3 {2:P1}  文档 Hit@1 {3:P1}（{4} 条）" -f $entry.Key, $entry.Value.hitAt1, $entry.Value.hitAt3, $entry.Value.docHitAt1, $entry.Value.queries)
+        }
+        @($negativeRows) | Where-Object { $_.Kind } | Group-Object Kind | ForEach-Object {
+            Write-Host ("  无关问题 {0,-12} 误召回 {1}/{2}" -f $_.Name, @($_.Group | Where-Object { $_.Returned -gt 0 }).Count, $_.Count)
+        }
     }
     Write-Host ("Hit@1={0:P1}  Hit@3={1:P1}  MRR@3={2:N3}  报告：{3}" -f $hitAt1, $hitAt3, $mrr, $reportPath)
     if ($hitAt3 -lt $MinHitAt3) {
@@ -249,10 +377,24 @@ try {
     if ($falseRecalls -gt $MaxFalseRecalls) {
         throw "无关问题误召回 $falseRecalls 个，超过允许的 $MaxFalseRecalls 个，请重新校准 rag.min-score"
     }
-    if ($marginAbove -lt $MinMargin -or ($null -ne $marginBelow -and $marginBelow -lt $MinMargin)) {
+    if ($MinSectionHitAt3 -gt 0) {
+        if ($null -eq $sectionMetrics) { throw "评测集 $($evaluation.version) 没有章节标注，无法检查章节级 Hit@3" }
+        if ($sectionMetrics.hitAt3 -lt $MinSectionHitAt3) {
+            throw ("章节级 Hit@3 {0:P1} 低于阈值 {1:P0}" -f $sectionMetrics.hitAt3, $MinSectionHitAt3)
+        }
+    }
+    if ($MinJdCoverage -gt 0) {
+        if ($null -eq $jdSummary) { throw '检查 JD 覆盖率需要同时传 -JdQueryFile' }
+        if ($jdSummary.coverageAtK -lt $MinJdCoverage) {
+            throw ("JD 要求覆盖率 {0:P1} 低于阈值 {1:P0}" -f $jdSummary.coverageAtK, $MinJdCoverage)
+        }
+    }
+    if ($MinMargin -lt 0) {
+        Write-Host "阈值余量只报告不阻塞（-MinMargin $MinMargin）" -ForegroundColor Yellow
+    } elseif ($marginAbove -lt $MinMargin -or ($null -ne $marginBelow -and $marginBelow -lt $MinMargin)) {
         throw "阈值余量不足（高出 $marginAbove、低于 $marginBelow，要求至少 $MinMargin），请重新校准 rag.min-score 或改进检索"
     }
-    Write-Host '[PASS] 语义召回、无关问题过滤与阈值余量均达标' -ForegroundColor Green
+    Write-Host '[PASS] RAG 检索评测达到门禁要求' -ForegroundColor Green
 } finally {
     if ($null -ne $aiProcess -and -not $aiProcess.HasExited) {
         Stop-Process -Id $aiProcess.Id
