@@ -301,19 +301,20 @@ class QdrantRagServiceTest {
         properties.setMaxSearchK(6);
         properties.setMinScore(0.4);
         expectOllama(List.of("Java"), "[[1,0]]");
-        qdrantServer.expect(requestTo(COLLECTION + "/points/search"))
-                .andExpect(method(HttpMethod.POST)).andExpect(jsonPath("$.limit").value(6))
-                .andExpect(jsonPath("$.score_threshold").value(0.4))
-                .andExpect(jsonPath("$.with_payload").value(true))
+        qdrantServer.expect(requestTo(COLLECTION + "/points/search/batch"))
+                .andExpect(method(HttpMethod.POST)).andExpect(jsonPath("$.searches.length()").value(1))
+                .andExpect(jsonPath("$.searches[0].limit").value(6))
+                .andExpect(jsonPath("$.searches[0].score_threshold").value(0.4))
+                .andExpect(jsonPath("$.searches[0].with_payload").value(true))
                 .andRespond(withSuccess("""
-                        {"status":"ok","result":[
+                        {"status":"ok","result":[[
                           {"id":"first","score":0.9,"payload":{"source":"java.md","content":"事务","section":"Spring"}},
                           {"id":"duplicate","score":0.8,"payload":{"source":"java.md","content":"事务"}},
                           {"id":"below","score":0.3,"payload":{"source":"other.md","content":"无关"}},
                           {"id":"empty","score":0.7,"payload":{"content":" "}},
                           {"id":"invalid-score","score":"high","payload":{"content":"伪造"}},
                           {"id":"second","score":0.4,"payload":{"source":"other.md","content":"事务"}}
-                        ]}
+                        ]]}
                         """, MediaType.APPLICATION_JSON));
 
         var results = service.search("  Java 服务开发  ", 3);
@@ -322,14 +323,34 @@ class QdrantRagServiceTest {
     }
 
     @Test
-    void nonPositiveTopKClampsToOneAndStopsAfterFirstAcceptedResult() {
-        expectOllama(List.of("Java"), "[[1,0]]");
-        qdrantServer.expect(requestTo(COLLECTION + "/points/search"))
-                .andExpect(jsonPath("$.limit").value(2))
+    void multiLineQueryEmbedsSegmentsInOneBatchAndMergesResultsRoundRobin() {
+        expectOllama(List.of("1. 熟悉 Spring 事务机制", "2. 熟悉 Redis 分布式锁"), "[[1,0],[0,1]]");
+        qdrantServer.expect(requestTo(COLLECTION + "/points/search/batch"))
+                .andExpect(jsonPath("$.searches.length()").value(2))
+                .andExpect(jsonPath("$.searches[1].vector[1]").value(1.0))
                 .andRespond(withSuccess("""
                         {"status":"ok","result":[
+                          [{"id":"tx-1","score":0.7,"payload":{"source":"spring.md","content":"事务一"}},
+                           {"id":"tx-2","score":0.6,"payload":{"source":"spring.md","content":"事务二"}}],
+                          [{"id":"lock-1","score":0.9,"payload":{"source":"redis.md","content":"锁一"}},
+                           {"id":"lock-2","score":0.8,"payload":{"source":"redis.md","content":"锁二"}}]
+                        ]}
+                        """, MediaType.APPLICATION_JSON));
+
+        // 任职要求标题行和过短的行不参与检索；每段先各取第一名，第二轮再补。
+        assertThat(service.search("任职要求：\n1. 熟悉 Spring 事务机制\n2. 熟悉 Redis 分布式锁\n加分", 3))
+                .extracting(RagSearchResult::id).containsExactly("tx-1", "lock-1", "tx-2");
+    }
+
+    @Test
+    void nonPositiveTopKClampsToOneAndStopsAfterFirstAcceptedResult() {
+        expectOllama(List.of("Java"), "[[1,0]]");
+        qdrantServer.expect(requestTo(COLLECTION + "/points/search/batch"))
+                .andExpect(jsonPath("$.searches[0].limit").value(2))
+                .andRespond(withSuccess("""
+                        {"status":"ok","result":[[
                         {"id":"1","score":0.9,"payload":{"content":"第一条"}},
-                        {"id":"2","score":0.8,"payload":{"content":"第二条"}}]}
+                        {"id":"2","score":0.8,"payload":{"content":"第二条"}}]]}
                         """, MediaType.APPLICATION_JSON));
         assertThat(service.search("Java", 0)).extracting(RagSearchResult::id).containsExactly("1");
     }
@@ -356,16 +377,17 @@ class QdrantRagServiceTest {
     @Test
     void unavailableQdrantFallsBackToEmptySearchResults() {
         expectOllama(List.of("Java"), "[[1,0]]");
-        qdrantServer.expect(requestTo(COLLECTION + "/points/search"))
+        qdrantServer.expect(requestTo(COLLECTION + "/points/search/batch"))
                 .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
         assertThat(service.search("Java", null)).isEmpty();
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"{}", "{\"status\":\"error\",\"result\":[]}", "{\"status\":\"ok\",\"result\":{}}"})
+    @ValueSource(strings = {"{}", "{\"status\":\"error\",\"result\":[]}", "{\"status\":\"ok\",\"result\":{}}",
+            "{\"status\":\"ok\",\"result\":[]}", "{\"status\":\"ok\",\"result\":[{}]}"})
     void malformedQdrantSearchResponseDegradesToEmpty(String response) {
         expectOllama(List.of("Java"), "[[1,0]]");
-        qdrantServer.expect(requestTo(COLLECTION + "/points/search"))
+        qdrantServer.expect(requestTo(COLLECTION + "/points/search/batch"))
                 .andRespond(withSuccess(response, MediaType.APPLICATION_JSON));
         assertThat(service.search("Java", null)).isEmpty();
     }
@@ -390,7 +412,7 @@ class QdrantRagServiceTest {
         });
         server.createContext("/collections/test_rag_contract/points/search", exchange -> {
             exchange.getRequestBody().readAllBytes();
-            byte[] body = "{\"status\":\"ok\",\"result\":[{\"id\":\"1\",\"score\":0.8,\"payload\":{\"content\":\"知识\"}}]}"
+            byte[] body = "{\"status\":\"ok\",\"result\":[[{\"id\":\"1\",\"score\":0.8,\"payload\":{\"content\":\"知识\"}}]]}"
                     .getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, body.length);
