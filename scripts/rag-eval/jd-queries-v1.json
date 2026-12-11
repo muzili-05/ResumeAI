@@ -1,0 +1,168 @@
+{
+  "version": "jd-queries-v1",
+  "description": "RAG JD 检索评测集：线上简历优化和面试出题用整段 JD 作检索查询（见 AiCareerServiceImpl#withKnowledge），这里模拟这种查询。每份 JD 的 items 是按任职要求拆出的技术点，accept 列出能帮助分析该点的知识（source 必填，sections 为空表示整份文档都算）。指标：要求覆盖率@K（前 K 个片段覆盖了几个技术点，分母取 min(技术点数, K)）和噪声率（前 K 个片段中不属于任何技术点的比例）。interviewCases 模拟面试评分路径：查询为“题目 + 空格 + JD”，期望命中题目本身对应的章节（复用 semantic-queries-v3 的标注）。全部为虚构内容。",
+  "jds": [
+    {
+      "id": "jd-ecommerce",
+      "text": "Java 后端开发工程师（电商方向）\n岗位职责：\n1. 负责订单、库存、优惠券等核心业务模块的后端开发与维护；\n2. 参与大促期间高并发场景的性能优化和线上问题排查；\n任职要求：\n1. 本科及以上学历，2 年以上 Java 开发经验；\n2. 熟练掌握 Java 基础，熟悉多线程、线程池和 JUC 并发工具；\n3. 熟悉 Spring Boot、MyBatis，理解 Spring 事务机制；\n4. 熟悉 MySQL，有索引设计和慢 SQL 优化经验；\n5. 熟悉 Redis，了解缓存穿透、击穿、雪崩及分布式锁的解决方案；\n6. 熟悉 RabbitMQ 或 Kafka 等消息中间件；\n7. 了解 JVM 内存模型和垃圾回收，有线上问题排查经验者优先。",
+      "items": [
+        { "name": "线程池与并发", "accept": [{ "source": "java-concurrency-threadpool.md" }, { "source": "java-spring.md", "sections": ["Java 并发：可见性不等于复合操作原子性"] }] },
+        { "name": "Spring 事务", "accept": [{ "source": "java-spring.md", "sections": ["Spring 事务代理与自调用", "Spring 事务回滚与异常处理"] }] },
+        { "name": "MySQL 索引与慢 SQL", "accept": [{ "source": "mysql-transactions-indexes.md", "sections": ["MySQL 联合索引与左前缀", "MySQL 慢 SQL 优化与 EXPLAIN 证据"] }, { "source": "mysql-query-tuning.md", "sections": ["EXPLAIN 的 type、key、rows 与 Extra 字段", "索引失效的常见写法", "聚簇索引、覆盖索引与回表"] }] },
+        { "name": "Redis 缓存异常与分布式锁", "accept": [{ "source": "redis-advanced.md", "sections": ["缓存穿透、缓存击穿与缓存雪崩", "Redis 分布式锁 SET NX PX 与锁续期"] }] },
+        { "name": "消息中间件", "accept": [{ "source": "redis-rabbitmq.md", "sections": ["RabbitMQ Publisher Confirm 与消费者 ACK", "RabbitMQ 重复投递与 Outbox 一致性", "RabbitMQ 重试、死信与可验证证据"] }, { "source": "kafka-messaging.md" }] },
+        { "name": "JVM 与线上排查", "accept": [{ "source": "jvm-memory-gc.md" }] },
+        { "name": "库存并发扣减", "accept": [{ "source": "mysql-transactions-indexes.md", "sections": ["InnoDB 行锁、范围锁与条件更新"] }] }
+      ]
+    },
+    {
+      "id": "jd-fullstack",
+      "text": "全栈开发工程师（Java + Vue）\n工作内容：\n- 负责公司内部管理系统的前后端开发，包括接口设计、页面开发和联调；\n- 参与登录鉴权、权限控制等通用模块建设；\n职位要求：\n- 熟悉 Java、Spring Boot、MyBatis-Plus，能独立完成 RESTful 接口开发；\n- 熟悉 Vue 3、Vue Router、Pinia，有组件化开发经验，了解 axios 请求封装；\n- 了解前后端分离的跨域处理和 JWT 登录鉴权；\n- 熟悉 MySQL 常用 SQL 和索引；\n- 会使用 Git、Docker 进行开发和部署；\n- 有良好的沟通能力和责任心。",
+      "items": [
+        { "name": "Spring Boot 分层与接口", "accept": [{ "source": "java-spring.md", "sections": ["Spring 分层职责与依赖注入"] }] },
+        { "name": "Vue 3 与组件", "accept": [{ "source": "vue-frontend.md", "sections": ["Vue 3 响应式 ref、reactive 与 computed", "组件通信：props、emit 与 Pinia", "组件生命周期与异步请求竞态"] }] },
+        { "name": "路由与 axios", "accept": [{ "source": "vue-frontend.md", "sections": ["Vue Router 导航守卫与登录态", "axios 拦截器统一携带 Token 与错误处理"] }] },
+        { "name": "跨域", "accept": [{ "source": "vue-frontend.md", "sections": ["跨域 CORS、预检请求与开发代理"] }] },
+        { "name": "JWT 鉴权", "accept": [{ "source": "web-security-auth.md", "sections": ["Session 与 JWT 登录态的取舍", "JWT 结构与签名校验", "Spring Security 过滤器链与 401、403"] }] },
+        { "name": "MySQL 索引", "accept": [{ "source": "mysql-transactions-indexes.md", "sections": ["MySQL 联合索引与左前缀"] }, { "source": "mysql-query-tuning.md", "sections": ["索引失效的常见写法", "聚簇索引、覆盖索引与回表"] }] },
+        { "name": "Docker 部署", "accept": [{ "source": "docker-kubernetes.md", "sections": ["Dockerfile 分层缓存与多阶段构建", "Docker Compose 编排与数据卷"] }] }
+      ]
+    },
+    {
+      "id": "jd-microservice",
+      "text": "高级 Java 工程师（微服务平台）\n职责：\n1. 负责基于 Spring Cloud 的微服务架构设计与开发，参与服务拆分和治理；\n2. 保障核心链路稳定性，负责限流、熔断、降级等容错方案落地；\n要求：\n1. 5 年以上 Java 开发经验，精通 Spring Cloud Alibaba（Nacos、Sentinel、Gateway、OpenFeign）；\n2. 有分布式事务实践经验，了解 Seata、TCC、Saga 或本地消息表方案；\n3. 熟悉分布式链路追踪（SkyWalking、Zipkin 等）；\n4. 熟悉 Docker、Kubernetes，了解容器化部署和滚动发布；\n5. 熟悉 Redis 集群和 Kafka。",
+      "items": [
+        { "name": "服务拆分", "accept": [{ "source": "microservices-spring-cloud.md", "sections": ["微服务拆分边界与模块化单体"] }] },
+        { "name": "注册发现与网关", "accept": [{ "source": "microservices-spring-cloud.md", "sections": ["服务注册发现与配置中心", "API 网关统一路由、限流与鉴权"] }] },
+        { "name": "熔断限流", "accept": [{ "source": "microservices-spring-cloud.md", "sections": ["服务间调用的超时、重试与熔断"] }] },
+        { "name": "分布式事务", "accept": [{ "source": "microservices-spring-cloud.md", "sections": ["分布式事务：2PC、TCC、Saga 与本地消息表"] }, { "source": "redis-rabbitmq.md", "sections": ["RabbitMQ 重复投递与 Outbox 一致性"] }] },
+        { "name": "链路追踪", "accept": [{ "source": "microservices-spring-cloud.md", "sections": ["链路追踪与跨服务日志关联"] }] },
+        { "name": "容器化与滚动发布", "accept": [{ "source": "docker-kubernetes.md" }] },
+        { "name": "Redis 集群", "accept": [{ "source": "redis-advanced.md", "sections": ["Redis 主从复制、哨兵与 Cluster 分片"] }] },
+        { "name": "Kafka", "accept": [{ "source": "kafka-messaging.md" }] }
+      ]
+    },
+    {
+      "id": "jd-junior",
+      "text": "Java 开发实习生\n要求：\n1. 计算机相关专业，Java 基础扎实；\n2. 了解 Spring Boot 和 MySQL，会写基本的增删改查；\n3. 了解 Redis 基本使用；\n4. 学习能力强，能够快速上手新技术。",
+      "items": [
+        { "name": "Spring Boot", "accept": [{ "source": "java-spring.md", "sections": ["Spring 分层职责与依赖注入"] }] },
+        { "name": "MySQL 基础", "accept": [{ "source": "mysql-transactions-indexes.md" }, { "source": "mysql-query-tuning.md" }] },
+        { "name": "Redis 基础", "accept": [{ "source": "redis-rabbitmq.md", "sections": ["Redis 缓存回源与一致性边界"] }, { "source": "redis-advanced.md", "sections": ["缓存穿透、缓存击穿与缓存雪崩"] }] }
+      ]
+    },
+    {
+      "id": "jd-ai-backend",
+      "text": "AI 应用后端工程师\n岗位职责：\n1. 负责大模型应用的后端服务开发，包括 RAG 知识库检索、提示词编排和结果解析；\n2. 负责调用大模型接口的稳定性保障，包括超时、限流、重试与降级；\n任职要求：\n1. 熟悉 Java 或 Python，熟悉 Spring Boot；\n2. 了解 Embedding、向量数据库（Qdrant、Milvus 等）和文档切分策略；\n3. 熟悉线程池和异步编程，能处理外部接口调用的超时和并发控制；\n4. 熟悉 Redis 限流和消息队列异步处理；\n5. 有检索效果评测和 Prompt 工程经验者优先。",
+      "items": [
+        { "name": "Embedding 与向量库", "accept": [{ "source": "qdrant-rag.md", "sections": ["RAG Embedding 向量空间与模型版本"] }] },
+        { "name": "文档切分", "accept": [{ "source": "qdrant-rag.md", "sections": ["Markdown 语义切片与来源追溯"] }] },
+        { "name": "检索评测", "accept": [{ "source": "qdrant-rag.md", "sections": ["RAG 召回相关性与上下文预算", "RAG 固定样例与失败路径验证"] }] },
+        { "name": "外部调用超时与并发", "accept": [{ "source": "java-concurrency-threadpool.md", "sections": ["线程池大小估算与业务隔离", "CompletableFuture 编排、超时与异常"] }, { "source": "java-spring.md", "sections": ["Spring 异步线程与外部调用边界"] }, { "source": "microservices-spring-cloud.md", "sections": ["服务间调用的超时、重试与熔断"] }] },
+        { "name": "Redis 限流", "accept": [{ "source": "redis-rabbitmq.md", "sections": ["Redis Lua 原子限流与阻塞成本"] }] },
+        { "name": "消息队列异步", "accept": [{ "source": "redis-rabbitmq.md", "sections": ["RabbitMQ Publisher Confirm 与消费者 ACK", "RabbitMQ 重复投递与 Outbox 一致性", "RabbitMQ 重试、死信与可验证证据"] }, { "source": "kafka-messaging.md" }] }
+      ]
+    },
+    {
+      "id": "jd-payment",
+      "text": "支付系统 Java 开发\n职责描述：\n参与支付、清结算系统的开发，保证资金数据的准确性和一致性。\n任职资格：\n1. 熟悉 Java 和 Spring，深入理解 Spring 事务传播和回滚规则；\n2. 熟悉 MySQL 事务隔离级别、MVCC 和锁机制，能分析和解决死锁问题；\n3. 对幂等设计、对账和补偿机制有实际经验；\n4. 熟悉 RabbitMQ 消息可靠投递；\n5. 有接口安全（签名、防重放）和数据加密经验者优先。",
+      "items": [
+        { "name": "Spring 事务", "accept": [{ "source": "java-spring.md", "sections": ["Spring 事务代理与自调用", "Spring 事务回滚与异常处理"] }] },
+        { "name": "隔离级别与 MVCC", "accept": [{ "source": "mysql-transactions-indexes.md", "sections": ["InnoDB 事务隔离、MVCC 与锁定读", "InnoDB 行锁、范围锁与条件更新"] }] },
+        { "name": "死锁", "accept": [{ "source": "mysql-transactions-indexes.md", "sections": ["InnoDB 死锁诊断与事务重试"] }] },
+        { "name": "幂等与补偿", "accept": [{ "source": "java-spring.md", "sections": ["Java 异步任务的状态竞争与幂等"] }, { "source": "redis-rabbitmq.md", "sections": ["RabbitMQ 重复投递与 Outbox 一致性"] }, { "source": "microservices-spring-cloud.md", "sections": ["分布式事务：2PC、TCC、Saga 与本地消息表"] }] },
+        { "name": "RabbitMQ 可靠投递", "accept": [{ "source": "redis-rabbitmq.md", "sections": ["RabbitMQ Publisher Confirm 与消费者 ACK", "RabbitMQ 重试、死信与可验证证据"] }] },
+        { "name": "接口安全与加密", "accept": [{ "source": "web-security-auth.md" }] }
+      ]
+    },
+    {
+      "id": "jd-devops",
+      "text": "Java 运维开发工程师\n工作职责：\n1. 负责公司 Java 服务的 CI/CD 流水线建设和发布流程优化；\n2. 负责监控告警体系建设，基于 Prometheus、Grafana 做服务指标监控；\n3. 负责线上故障排查，包括 CPU 飙高、内存泄漏、Full GC 频繁等问题；\n任职要求：\n- 熟悉 Linux 常用命令和 Shell 脚本；\n- 熟悉 Docker、Kubernetes，理解探针、资源限制和 OOMKilled 排查；\n- 熟悉 JVM 调优和 jstack、jmap 等排查工具；\n- 熟悉 Flyway 等数据库版本管理工具者优先。",
+      "items": [
+        { "name": "CI/CD 与发布", "accept": [{ "source": "deployment-observability.md", "sections": ["CI/CD 发布验证与回滚证据"] }, { "source": "docker-kubernetes.md", "sections": ["滚动发布与优雅停机"] }] },
+        { "name": "Prometheus 监控", "accept": [{ "source": "deployment-observability.md", "sections": ["Spring Boot Actuator 与 Prometheus 指标", "性能优化的 P95、吞吐量与比较条件"] }] },
+        { "name": "CPU 与内存排查", "accept": [{ "source": "jvm-memory-gc.md", "sections": ["CPU 飙高与线程栈分析", "OutOfMemoryError 排查与堆转储分析"] }] },
+        { "name": "GC 调优", "accept": [{ "source": "jvm-memory-gc.md", "sections": ["GC 日志与调优的证据", "垃圾回收：可达性分析与 G1 收集器"] }] },
+        { "name": "K8s 探针与资源", "accept": [{ "source": "docker-kubernetes.md", "sections": ["Kubernetes 存活、就绪与启动探针", "容器资源 requests、limits 与 OOMKilled"] }] },
+        { "name": "Flyway", "accept": [{ "source": "deployment-observability.md", "sections": ["Flyway 版本迁移与恢复边界"] }] }
+      ]
+    },
+    {
+      "id": "jd-data-platform",
+      "text": "后端开发工程师（数据平台）\n我们正在建设实时数据平台，需要你：\n1. 基于 Kafka 构建数据采集和实时消息管道，保证消息不丢不重；\n2. 负责海量数据的存储设计，包括 MySQL 分库分表和读写分离；\n3. 优化数据查询接口，解决深分页和慢查询问题；\n要求熟悉 Java，熟悉 Kafka 的分区、副本、消费者组机制，有消息积压处理经验；熟悉 MySQL 主从复制、ShardingSphere；了解分布式 ID 生成方案。",
+      "items": [
+        { "name": "Kafka 可靠性", "accept": [{ "source": "kafka-messaging.md", "sections": ["Kafka 分区、副本与 ISR", "Kafka Offset 提交与重复消费", "Kafka 生产者幂等与事务"] }] },
+        { "name": "消费者组与积压", "accept": [{ "source": "kafka-messaging.md", "sections": ["Kafka 消费者组、分区分配与 Rebalance", "Kafka 分区内顺序与消息积压"] }] },
+        { "name": "分库分表与分布式 ID", "accept": [{ "source": "mysql-query-tuning.md", "sections": ["分库分表与分布式 ID"] }] },
+        { "name": "读写分离", "accept": [{ "source": "mysql-query-tuning.md", "sections": ["主从复制与读写分离的延迟"] }] },
+        { "name": "深分页与慢查询", "accept": [{ "source": "mysql-query-tuning.md", "sections": ["深分页 LIMIT offset 的优化", "EXPLAIN 的 type、key、rows 与 Extra 字段"] }, { "source": "mysql-transactions-indexes.md", "sections": ["MySQL 慢 SQL 优化与 EXPLAIN 证据"] }] }
+      ]
+    },
+    {
+      "id": "jd-security",
+      "text": "Java 开发工程师（账号与安全）\n负责用户中心、登录认证和权限系统的开发。\n要求：\n1. 熟悉 Spring Security，了解过滤器链和认证授权流程；\n2. 熟悉 JWT、OAuth2 等认证方案，理解 Session 与 Token 的区别；\n3. 了解常见 Web 安全问题（SQL 注入、XSS、CSRF）及防护手段；\n4. 了解密码加密存储方案；\n5. 熟悉 Redis，有登录态管理和接口限流经验。",
+      "items": [
+        { "name": "Spring Security 过滤器链", "accept": [{ "source": "web-security-auth.md", "sections": ["Spring Security 过滤器链与 401、403"] }] },
+        { "name": "JWT 与 Session", "accept": [{ "source": "web-security-auth.md", "sections": ["Session 与 JWT 登录态的取舍", "JWT 结构与签名校验"] }] },
+        { "name": "Web 攻击防护", "accept": [{ "source": "web-security-auth.md", "sections": ["SQL 注入、XSS 与 CSRF 防护"] }] },
+        { "name": "密码存储", "accept": [{ "source": "web-security-auth.md", "sections": ["密码存储：BCrypt 与加盐哈希"] }] },
+        { "name": "登录限流", "accept": [{ "source": "web-security-auth.md", "sections": ["登录限流与暴力破解防护"] }, { "source": "redis-rabbitmq.md", "sections": ["Redis Lua 原子限流与阻塞成本"] }] }
+      ]
+    },
+    {
+      "id": "jd-frontend",
+      "text": "前端开发工程师（Vue 方向）\n岗位要求：\n1. 熟练使用 Vue 3 组合式 API，理解响应式原理；\n2. 熟悉 Vue Router 和 Pinia 状态管理；\n3. 熟悉 axios，能处理请求拦截、错误处理和登录过期；\n4. 理解浏览器同源策略和跨域解决方案；\n5. 有页面性能优化经验，能处理异步请求竞态和组件卸载后的资源清理。",
+      "items": [
+        { "name": "响应式", "accept": [{ "source": "vue-frontend.md", "sections": ["Vue 3 响应式 ref、reactive 与 computed"] }] },
+        { "name": "路由与状态管理", "accept": [{ "source": "vue-frontend.md", "sections": ["Vue Router 导航守卫与登录态", "组件通信：props、emit 与 Pinia"] }] },
+        { "name": "axios", "accept": [{ "source": "vue-frontend.md", "sections": ["axios 拦截器统一携带 Token 与错误处理"] }] },
+        { "name": "跨域", "accept": [{ "source": "vue-frontend.md", "sections": ["跨域 CORS、预检请求与开发代理"] }] },
+        { "name": "异步竞态", "accept": [{ "source": "vue-frontend.md", "sections": ["组件生命周期与异步请求竞态"] }] }
+      ]
+    },
+    {
+      "id": "jd-cache-heavy",
+      "text": "资深后端工程师（社区内容）\n1. 负责内容 Feed、点赞评论等高读写比业务；\n2. 精通 Redis，熟悉持久化、主从、哨兵和 Cluster，能处理大 Key、热 Key 问题；\n3. 熟悉缓存与数据库一致性方案；\n4. 熟悉 MySQL 和索引优化；\n5. 有高并发系统的限流和降级经验。",
+      "items": [
+        { "name": "Redis 持久化与集群", "accept": [{ "source": "redis-advanced.md", "sections": ["Redis 持久化：RDB 与 AOF", "Redis 主从复制、哨兵与 Cluster 分片"] }] },
+        { "name": "大 Key 热 Key", "accept": [{ "source": "redis-advanced.md", "sections": ["大 Key、热 Key 与内存淘汰策略"] }] },
+        { "name": "缓存一致性", "accept": [{ "source": "redis-rabbitmq.md", "sections": ["Redis 缓存回源与一致性边界"] }, { "source": "redis-advanced.md", "sections": ["缓存穿透、缓存击穿与缓存雪崩"] }] },
+        { "name": "MySQL 索引", "accept": [{ "source": "mysql-transactions-indexes.md", "sections": ["MySQL 联合索引与左前缀", "MySQL 慢 SQL 优化与 EXPLAIN 证据"] }, { "source": "mysql-query-tuning.md" }] },
+        { "name": "限流降级", "accept": [{ "source": "redis-rabbitmq.md", "sections": ["Redis Lua 原子限流与阻塞成本"] }, { "source": "microservices-spring-cloud.md", "sections": ["服务间调用的超时、重试与熔断"] }] }
+      ]
+    },
+    {
+      "id": "jd-generic-long",
+      "text": "Java 开发工程师\n公司介绍：我们是一家专注于企业数字化转型的科技公司，团队氛围好，提供五险一金、年终奖和带薪年假。\n岗位职责：\n1、参与公司 SaaS 产品的需求分析、系统设计和编码实现；\n2、编写技术文档，参与代码评审；\n3、配合测试完成问题修复，保障系统稳定运行。\n任职要求：\n1、熟悉 Java 编程，熟悉常用设计模式；\n2、熟悉 Spring Boot、Spring MVC、MyBatis 等主流框架；\n3、熟悉 MySQL 数据库，具备 SQL 调优能力；\n4、熟悉 Redis、RabbitMQ 等中间件的使用；\n5、熟悉 Linux 环境，会使用 Docker 部署应用；\n6、有良好的团队合作精神和学习能力，能承受一定的工作压力。",
+      "items": [
+        { "name": "Spring Boot", "accept": [{ "source": "java-spring.md" }] },
+        { "name": "SQL 调优", "accept": [{ "source": "mysql-transactions-indexes.md", "sections": ["MySQL 慢 SQL 优化与 EXPLAIN 证据", "MySQL 联合索引与左前缀"] }, { "source": "mysql-query-tuning.md" }] },
+        { "name": "Redis", "accept": [{ "source": "redis-rabbitmq.md", "sections": ["Redis 缓存回源与一致性边界", "Redis Lua 原子限流与阻塞成本"] }, { "source": "redis-advanced.md" }] },
+        { "name": "RabbitMQ", "accept": [{ "source": "redis-rabbitmq.md", "sections": ["RabbitMQ Publisher Confirm 与消费者 ACK", "RabbitMQ 重复投递与 Outbox 一致性", "RabbitMQ 重试、死信与可验证证据"] }] },
+        { "name": "Docker 部署", "accept": [{ "source": "docker-kubernetes.md", "sections": ["Dockerfile 分层缓存与多阶段构建", "Docker Compose 编排与数据卷"] }] }
+      ]
+    }
+  ],
+  "interviewCases": [
+    { "id": "iv-1", "questionId": "spring-1", "jd": "jd-ecommerce" },
+    { "id": "iv-2", "questionId": "redis-4", "jd": "jd-ecommerce" },
+    { "id": "iv-3", "questionId": "tp-3", "jd": "jd-ecommerce" },
+    { "id": "iv-4", "questionId": "kafka-4", "jd": "jd-data-platform" },
+    { "id": "iv-5", "questionId": "sql-4", "jd": "jd-data-platform" },
+    { "id": "iv-6", "questionId": "vue-5", "jd": "jd-fullstack" },
+    { "id": "iv-7", "questionId": "sec-2", "jd": "jd-fullstack" },
+    { "id": "iv-8", "questionId": "ms-4", "jd": "jd-microservice" },
+    { "id": "iv-9", "questionId": "ms-6", "jd": "jd-microservice" },
+    { "id": "iv-10", "questionId": "mysql-3", "jd": "jd-payment" },
+    { "id": "iv-11", "questionId": "cache-5", "jd": "jd-payment" },
+    { "id": "iv-12", "questionId": "k8s-4", "jd": "jd-devops" },
+    { "id": "iv-13", "questionId": "jvm-4", "jd": "jd-devops" },
+    { "id": "iv-14", "questionId": "rag-1", "jd": "jd-ai-backend" },
+    { "id": "iv-15", "questionId": "tp-5", "jd": "jd-ai-backend" },
+    { "id": "iv-16", "questionId": "redis-7", "jd": "jd-cache-heavy" },
+    { "id": "iv-17", "questionId": "sec-4", "jd": "jd-security" },
+    { "id": "iv-18", "questionId": "vue-7", "jd": "jd-frontend" },
+    { "id": "iv-19", "questionId": "spring-3", "jd": "jd-generic-long" },
+    { "id": "iv-20", "questionId": "cache-3", "jd": "jd-generic-long" }
+  ]
+}

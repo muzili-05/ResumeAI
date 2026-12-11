@@ -20,8 +20,8 @@ class RagKnowledgeCliTest {
         Path report = directory.resolve("preview.json");
         RagKnowledgeCli.writeReport("preview", report, new RagProperties(), service);
         var json = new ObjectMapper().readTree(report.toFile());
-        assertThat(json.path("files").asInt()).isEqualTo(7);
-        assertThat(json.path("chunks").asInt()).isGreaterThan(7);
+        assertThat(json.path("files").asInt()).isEqualTo(16);
+        assertThat(json.path("chunks").asInt()).isGreaterThan(16);
         assertThat(json.path("indexed").asInt()).isZero();
         assertThat(json.path("documents").size()).isEqualTo(json.path("chunks").asInt());
         assertThat(json.at("/documents/0/documentVersion").asText()).hasSize(64);

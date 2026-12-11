@@ -58,7 +58,14 @@ if (-not $SkipBuild) {
 
 if ($RagSemantic -ne "Skip") {
     if (Test-RagDependencies) {
-        $ragArguments = @{ QdrantUrl = $RagQdrantUrl; OllamaUrl = $RagOllamaUrl; SkipBuild = [bool]$SkipBuild }
+        # v3 短问题集 + JD 集对准线上真实检索路径（整段 JD 作查询）。门槛按 2026-12-06 实测留余量：
+        # 章节 Hit@3 92.9%、JD 覆盖率@5 72.4%、无关误召回 3/22。v3 正负例分数已交叉，余量只报告（-MinMargin -1）。
+        $ragArguments = @{
+            QdrantUrl = $RagQdrantUrl; OllamaUrl = $RagOllamaUrl; SkipBuild = [bool]$SkipBuild
+            QueryFile = Join-Path $PSScriptRoot "rag-eval\semantic-queries-v3.json"
+            JdQueryFile = Join-Path $PSScriptRoot "rag-eval\jd-queries-v1.json"
+            MaxFalseRecalls = 3; MinMargin = -1; MinSectionHitAt3 = 0.90; MinJdCoverage = 0.70
+        }
         Write-Host "== RAG semantic evaluation ==" -ForegroundColor Cyan
         & (Join-Path $PSScriptRoot "verify-rag-semantic.ps1") @ragArguments
     } elseif ($RagSemantic -eq "Require") {

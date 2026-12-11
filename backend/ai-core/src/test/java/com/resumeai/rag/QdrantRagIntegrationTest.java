@@ -38,16 +38,9 @@ class QdrantRagIntegrationTest {
         EmbeddingModel model = new EmbeddingModel() {
             @Override
             public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
-                return Response.from(segments.stream().map(segment -> vector(segment.text())).toList());
-            }
-
-            @Override
-            public Response<Embedding> embed(String query) {
-                if (TERMS.stream().anyMatch(query.toLowerCase(Locale.ROOT)::contains)) return Response.from(vector(query));
-                // 固定适配器的无词条查询使用反向向量，验证 Qdrant 阈值与空召回链路。
-                float[] unmatched = new float[8];
-                Arrays.fill(unmatched, -1);
-                return Response.from(Embedding.from(unmatched));
+                // 入库文本是“章节\n\n正文”，检索查询拆段后不含换行，据此区分两者。
+                return Response.from(segments.stream().map(segment -> segment.text().contains("\n")
+                        ? vector(segment.text()) : queryVector(segment.text())).toList());
             }
         };
         var service = new QdrantRagService(properties, model, null, client, client);
@@ -116,6 +109,15 @@ class QdrantRagIntegrationTest {
         return StreamSupport.stream(response.at("/result/points").spliterator(), false).toList();
     }
 
+    /** 固定适配器的无词条查询使用反向向量，验证 Qdrant 阈值与空召回链路。 */
+    private static Embedding queryVector(String query) {
+        if (TERMS.stream().anyMatch(query.toLowerCase(Locale.ROOT)::contains)) return vector(query);
+        float[] unmatched = new float[8];
+        Arrays.fill(unmatched, -1);
+        return Embedding.from(unmatched);
+    }
+
+    /** 按固定词条计数生成入库向量；不含任何词条的文本落在最后一维。 */
     private static Embedding vector(String text) {
         if (text.contains("SIMULATED_EMBED_FAILURE")) throw new IllegalStateException("isolated embedding failure");
         String normalized = text.toLowerCase(Locale.ROOT);

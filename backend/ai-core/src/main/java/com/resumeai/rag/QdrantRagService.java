@@ -82,41 +82,30 @@ public class QdrantRagService implements RagService {
         requestedLimit = Math.max(1, Math.min(requestedLimit, properties.getMaxSearchK()));
         int candidateLimit = Math.min(properties.getMaxSearchK(), Math.max(requestedLimit, requestedLimit * 2));
         try {
-            List<Double> vector = embed(normalizedQuery);
-            JsonNode response = qdrantClient.post()
-                    .uri("/collections/{collection}/points/search", properties.getCollection())
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of(
+            // 整段 JD 的向量会把多个主题平均掉，所以按行拆段，一次批量向量化、一次批量检索。
+            List<String> segments = QuerySegments.split(normalizedQuery);
+            List<Map<String, Object>> searches = embedTexts(segments).stream()
+                    .map(vector -> Map.<String, Object>of(
                             "vector", vector,
                             "limit", candidateLimit,
                             "with_payload", true,
-                            "score_threshold", properties.getMinScore()
-                    ))
+                            "score_threshold", properties.getMinScore()))
+                    .toList();
+            JsonNode response = qdrantClient.post()
+                    .uri("/collections/{collection}/points/search/batch", properties.getCollection())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("searches", searches))
                     .retrieve().body(JsonNode.class);
-            Map<String, RagSearchResult> uniqueResults = new LinkedHashMap<>();
             requireOk(response);
-            if (!response.path("result").isArray()) {
+            JsonNode batches = response.path("result");
+            if (!batches.isArray() || batches.size() != segments.size()) {
                 throw new IllegalStateException("qdrant search response is incomplete");
             }
-            for (JsonNode item : response.path("result")) {
-                    if (!item.path("score").isNumber()) continue;
-                    double score = item.path("score").asDouble();
-                    JsonNode payload = item.path("payload");
-                    String content = payload.path("content").asText("");
-                    String source = payload.path("source").asText("");
-                    String section = payload.path("section").asText("");
-                    if (content.isBlank() || !Double.isFinite(score) || score < properties.getMinScore()) {
-                        continue;
-                    }
-                    String dedupeKey = source + "\n" + content;
-                    uniqueResults.putIfAbsent(dedupeKey, new RagSearchResult(
-                            item.path("id").asText(), score, content, source, section
-                    ));
-                    if (uniqueResults.size() >= requestedLimit) {
-                        break;
-                    }
+            List<List<RagSearchResult>> perSegment = new ArrayList<>(segments.size());
+            for (JsonNode batch : batches) {
+                perSegment.add(acceptedResults(batch, requestedLimit));
             }
-            List<RagSearchResult> results = List.copyOf(uniqueResults.values());
+            List<RagSearchResult> results = QuerySegments.merge(perSegment, requestedLimit);
             recordSearch(results.isEmpty() ? "empty" : "hit", startedAt);
             return results;
         } catch (Exception exception) {
@@ -126,6 +115,30 @@ public class QdrantRagService implements RagService {
         }
     }
 
+    /** 解析一段查询的命中：跳过分数异常、低于阈值或正文为空的点，按来源和正文去重，最多保留 limit 条。 */
+    private List<RagSearchResult> acceptedResults(JsonNode items, int limit) {
+        if (!items.isArray()) {
+            throw new IllegalStateException("qdrant search response is incomplete");
+        }
+        Map<String, RagSearchResult> uniqueResults = new LinkedHashMap<>();
+        for (JsonNode item : items) {
+            if (!item.path("score").isNumber()) continue;
+            double score = item.path("score").asDouble();
+            JsonNode payload = item.path("payload");
+            String content = payload.path("content").asText("");
+            String source = payload.path("source").asText("");
+            String section = payload.path("section").asText("");
+            if (content.isBlank() || !Double.isFinite(score) || score < properties.getMinScore()) {
+                continue;
+            }
+            uniqueResults.putIfAbsent(source + "\n" + content,
+                    new RagSearchResult(item.path("id").asText(), score, content, source, section));
+            if (uniqueResults.size() >= limit) break;
+        }
+        return List.copyOf(uniqueResults.values());
+    }
+
+    /** 记录一次检索的结果类别和耗时。 */
     private void recordSearch(String result, long startedAt) {
         if (metrics != null) {
             metrics.ragSearch(result, Math.max(0, System.currentTimeMillis() - startedAt));
@@ -149,7 +162,7 @@ public class QdrantRagService implements RagService {
             for (int start = 0; start < sourceDocuments.size(); start += properties.getIngestBatchSize()) {
                 int end = Math.min(sourceDocuments.size(), start + properties.getIngestBatchSize());
                 List<RagDocument> batch = sourceDocuments.subList(start, end);
-                List<List<Double>> vectors = embedDocuments(batch);
+                List<List<Double>> vectors = embedTexts(batch.stream().map(this::embeddingText).toList());
                 List<Map<String, Object>> points = new ArrayList<>(batch.size());
                 for (int index = 0; index < batch.size(); index++) {
                     RagDocument document = batch.get(index);
@@ -227,17 +240,16 @@ public class QdrantRagService implements RagService {
                 ? document.content() : document.section().trim() + "\n\n" + document.content();
     }
 
-    private List<List<Double>> embedDocuments(List<RagDocument> documents) {
+    /** 批量向量化，返回顺序与输入一致；入库和检索共用。 */
+    private List<List<Double>> embedTexts(List<String> texts) {
         if ("ollama".equalsIgnoreCase(properties.getEmbeddingProvider()) && langChainEmbeddingModel != null) {
-            var response = langChainEmbeddingModel.embedAll(documents.stream()
-                    .map(document -> TextSegment.from(embeddingText(document)))
-                    .toList());
-            if (response == null || response.content() == null || response.content().size() != documents.size()) {
+            var response = langChainEmbeddingModel.embedAll(texts.stream().map(TextSegment::from).toList());
+            if (response == null || response.content() == null || response.content().size() != texts.size()) {
                 throw new IllegalStateException("LangChain4j batch embedding response is incomplete");
             }
             return response.content().stream().map(this::toVector).toList();
         }
-        return embedRest(documents.stream().map(this::embeddingText).toList());
+        return embedRest(texts);
     }
 
     private void deleteStaleVersions(RagDocument document) {
@@ -294,19 +306,6 @@ public class QdrantRagService implements RagService {
         if (!"Cosine".equalsIgnoreCase(distance)) {
             throw new IllegalStateException("qdrant collection distance mismatch");
         }
-    }
-
-    private List<Double> embed(String text) {
-        boolean ollama = "ollama".equalsIgnoreCase(properties.getEmbeddingProvider());
-        if (ollama && langChainEmbeddingModel != null) {
-            var response = langChainEmbeddingModel.embed(text);
-            Embedding embedding = response == null ? null : response.content();
-            if (embedding == null) {
-                throw new IllegalStateException("LangChain4j embedding response is empty");
-            }
-            return toVector(embedding);
-        }
-        return embedRest(List.of(text)).get(0);
     }
 
     private List<List<Double>> embedRest(List<String> texts) {

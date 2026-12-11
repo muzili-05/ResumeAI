@@ -11,12 +11,14 @@ import java.util.regex.Pattern;
 
 /** 按标题层级和自然边界切片；长度与重叠均按 Unicode code point 计数。 */
 final class MarkdownKnowledgeChunker {
-    static final String ALGORITHM_VERSION = "markdown-hierarchy-v2";
+    static final String ALGORITHM_VERSION = "markdown-hierarchy-v3";
     private static final Pattern HEADING = Pattern.compile("^ {0,3}(#{1,6})(?:[\\t ]+(.+?)|[\\t ]*)$");
     private static final Pattern FENCE = Pattern.compile("^ {0,3}(`{3,}|~{3,})(.*)$");
+    private static final Pattern LINK_ONLY_LINE = Pattern.compile("(?m)^[\\t ]*[-*+][\\t ]+\\[[^\\]\\n]*\\]\\([^)\\n]*\\)[\\t ]*$\\n?");
 
     private MarkdownKnowledgeChunker() { }
 
+    /** 把 Markdown 按标题切成带章节路径的片段；纯链接列表行（参考来源）不是知识，不入库，只剩链接的章节不产生片段。 */
     static List<RagDocument> chunk(String source, String text, int maxChars, int overlapChars) {
         if (maxChars <= 0 || overlapChars < 0 || overlapChars >= maxChars) {
             throw new IllegalArgumentException("chunkMaxChars must be positive and greater than chunkOverlapChars");
@@ -26,7 +28,8 @@ final class MarkdownKnowledgeChunker {
         String version = sha256(ALGORITHM_VERSION + "\nchunk=" + maxChars + ":" + overlapChars + "\n" + normalized);
         List<RagDocument> chunks = new ArrayList<>();
         for (Section section : sections(normalized)) {
-            String body = section.content().strip();
+            // 评测发现链接标题列表对短查询的相似度很高（如“了解 Redis”命中参考来源），会挤掉真正的知识片段。
+            String body = LINK_ONLY_LINE.matcher(section.content()).replaceAll("").strip();
             if (body.isEmpty()) continue;
             int[] offsets = codePointOffsets(body);
             int length = offsets.length - 1;

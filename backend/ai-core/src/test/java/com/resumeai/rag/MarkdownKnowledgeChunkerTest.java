@@ -24,6 +24,17 @@ class MarkdownKnowledgeChunkerTest {
     }
 
     @Test
+    void dropsLinkOnlyListLinesAndSectionsThatContainNothingElse() {
+        var chunks = chunk("# 文档\n## Redis\n缓存回源要限流，参见 [官方文档](https://redis.io)。\n"
+                + "## 参考来源\n- [Redis 持久化](https://redis.io/persistence)\n* [SET 命令](https://redis.io/set)\n"
+                + "## 项目约定\n本篇是项目约定。\n\n- [规则代码](../Rules.java)\n");
+
+        assertThat(chunks).extracting(RagDocument::section).containsExactly("文档 > Redis", "文档 > 项目约定");
+        assertThat(chunks).extracting(RagDocument::content)
+                .containsExactly("缓存回源要限流，参见 [官方文档](https://redis.io)。", "本篇是项目约定。");
+    }
+
+    @Test
     void preservesHashesInsideBacktickAndTildeFences() {
         String code = "````markdown\n# 代码标题\n```\n## 仍在四反引号围栏\n````\n"
                 + "~~~text\n# 波浪线围栏\n~~~";
