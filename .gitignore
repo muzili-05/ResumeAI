@@ -36,3 +36,7 @@ frontend/src/**/*.tsbuildinfo
 /output/
 /tmp/
 /.claude/launch.json
+
+# Python 服务
+.venv/
+__pycache__/
