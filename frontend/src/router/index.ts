@@ -94,7 +94,7 @@ export function createAuthGuard(readToken: () => string | null = getToken): Navi
       return { name: ROUTE_NAMES.LOGIN, query: { redirect: to.fullPath } }
     }
     if (to.meta.guestOnly && authenticated) {
-      return { name: ROUTE_NAMES.RESUMES }
+      return { name: ROUTE_NAMES.HOME }
     }
     return true
   }

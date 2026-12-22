@@ -47,8 +47,8 @@ const rules = computed<FormRules<AuthForm>>(() => ({
       : [],
 }))
 
-function resolveSafeRedirect(): string | { name: typeof ROUTE_NAMES.RESUMES } {
-  const fallback = { name: ROUTE_NAMES.RESUMES } as const
+function resolveSafeRedirect(): string | { name: typeof ROUTE_NAMES.HOME } {
+  const fallback = { name: ROUTE_NAMES.HOME } as const
   const redirect = route.query.redirect
   if (
     typeof redirect !== 'string' ||
