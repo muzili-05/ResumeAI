@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import {
+  ChatDotRound,
   DataAnalysis,
   Document,
   HomeFilled,
-  Microphone,
   Setting,
   User,
 } from '@element-plus/icons-vue'
@@ -64,7 +64,7 @@ onBeforeUnmount(() => {
           ><el-icon><Document /></el-icon><span>简历分析</span></RouterLink
         >
         <RouterLink :to="{ name: ROUTE_NAMES.MOCK_INTERVIEWS }"
-          ><el-icon><Microphone /></el-icon><span>模拟面试</span></RouterLink
+          ><el-icon><ChatDotRound /></el-icon><span>模拟面试</span></RouterLink
         >
         <RouterLink :to="{ name: ROUTE_NAMES.INTERVIEW_RECORDS }"
           ><el-icon><DataAnalysis /></el-icon><span>面试记录</span></RouterLink
