@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import type { FormInstance, FormRules } from 'element-plus'
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import {
   getErrorMessage,
@@ -21,7 +20,7 @@ import { formatDate, statusLabel, statusType } from '../utils/resume'
 
 const RECENT_SIZE = 5
 
-const { profile, loadError, displayName, avatarText, loadProfile, saveNickname } = useCurrentUser()
+const { profile, loadError, displayName, avatarText, loadProfile } = useCurrentUser()
 
 const lifecycleController = new AbortController()
 const resumes = ref<ResumeDetail[]>([])
@@ -33,18 +32,6 @@ const activityError = ref('')
 
 const recentSessions = computed(() => sessions.value?.slice(0, RECENT_SIZE) ?? [])
 const averageScore = computed(() => averageScoreOf(sessions.value ?? []))
-
-const nicknameDialogVisible = ref(false)
-const nicknameSaving = ref(false)
-const nicknameFormRef = ref<FormInstance>()
-const nicknameForm = reactive({ nickname: '' })
-// 前端先拦一遍，少发无效请求；后端 UpdateNicknameRequest 还会再校验一次
-const nicknameRules: FormRules<typeof nicknameForm> = {
-  nickname: [
-    { required: true, whitespace: true, message: '请输入昵称', trigger: 'blur' },
-    { max: 32, message: '昵称不能超过 32 个字符', trigger: 'blur' },
-  ],
-}
 
 /** 并行加载简历和面试；两个都成功才显示，避免统计数字只有一半是对的。 */
 async function loadActivity(): Promise<void> {
@@ -65,30 +52,6 @@ async function loadActivity(): Promise<void> {
     }
   } finally {
     activityLoading.value = false
-  }
-}
-
-/** 打开弹窗，输入框预先填入当前昵称。 */
-function openNicknameDialog(): void {
-  nicknameForm.nickname = profile.value?.nickname ?? ''
-  nicknameDialogVisible.value = true
-}
-
-/** 提交新昵称；失败时提示后端返回的错误，弹窗保持打开。 */
-async function submitNickname(): Promise<void> {
-  if (nicknameSaving.value) return
-  const valid = await nicknameFormRef.value?.validate().catch(() => false)
-  if (!valid) return
-
-  nicknameSaving.value = true
-  try {
-    await saveNickname(nicknameForm.nickname)
-    nicknameDialogVisible.value = false
-    ElMessage.success('昵称已更新')
-  } catch (error: unknown) {
-    ElMessage.error(getErrorMessage(error, '昵称修改失败'))
-  } finally {
-    nicknameSaving.value = false
   }
 }
 
@@ -138,7 +101,9 @@ onBeforeUnmount(() => lifecycleController.abort())
           </div>
         </dl>
       </div>
-      <el-button :disabled="!profile" @click="openNicknameDialog">修改昵称</el-button>
+      <RouterLink :to="{ name: ROUTE_NAMES.SETTINGS }" class="profile-card__edit"
+        >编辑资料</RouterLink
+      >
     </div>
 
     <el-alert
@@ -209,35 +174,5 @@ onBeforeUnmount(() => lifecycleController.abort())
         </section>
       </div>
     </template>
-
-    <el-dialog
-      v-model="nicknameDialogVisible"
-      title="修改昵称"
-      width="min(360px, 92vw)"
-      @closed="nicknameFormRef?.clearValidate()"
-    >
-      <el-form
-        ref="nicknameFormRef"
-        :model="nicknameForm"
-        :rules="nicknameRules"
-        label-position="top"
-        @submit.prevent="submitNickname"
-      >
-        <el-form-item label="昵称" prop="nickname">
-          <el-input
-            v-model.trim="nicknameForm.nickname"
-            :maxlength="32"
-            show-word-limit
-            placeholder="请输入昵称"
-          />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="nicknameDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="nicknameSaving" @click="submitNickname">
-          保存
-        </el-button>
-      </template>
-    </el-dialog>
   </section>
 </template>

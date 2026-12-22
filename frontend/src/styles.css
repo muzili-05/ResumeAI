@@ -59,7 +59,7 @@ body {
 }
 .app-sidebar__nav a,
 .app-sidebar__profile,
-.app-sidebar__settings button {
+.app-sidebar__settings {
   min-height: 62px;
   display: flex !important;
   flex-direction: column;
@@ -77,7 +77,8 @@ body {
   font-size: 21px;
 }
 .app-sidebar__nav a.router-link-active,
-.app-sidebar__profile.router-link-active {
+.app-sidebar__profile.router-link-active,
+.app-sidebar__settings.router-link-active {
   color: var(--cp-blue) !important;
   background: var(--cp-blue-soft);
 }
@@ -87,17 +88,7 @@ body {
 }
 .app-sidebar__settings {
   margin: 4px 8px 16px;
-}
-.app-sidebar__settings button {
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-family: inherit;
-  cursor: pointer;
-}
-.app-sidebar__settings button:hover {
-  color: var(--cp-blue) !important;
+  width: calc(100% - 16px);
 }
 .app-topbar {
   display: flex;
@@ -1441,6 +1432,37 @@ pre {
   font-size: 14px;
   line-height: 28px;
   text-decoration: none;
+}
+.profile-card__edit {
+  flex: none;
+  padding: 7px 15px;
+  border: 1px solid var(--cp-line);
+  border-radius: 6px;
+  color: var(--cp-navy);
+  font-size: 14px;
+  text-decoration: none;
+}
+.profile-card__edit:hover {
+  border-color: var(--cp-blue);
+  color: var(--cp-blue);
+}
+.settings-page {
+  max-width: 760px;
+}
+.settings-page .content-card + .content-card {
+  margin-top: 22px;
+}
+.settings-form {
+  max-width: 360px;
+}
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.settings-row p {
+  margin: 0;
 }
 .profile-recent-item {
   display: flex;

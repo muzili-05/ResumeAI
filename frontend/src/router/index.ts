@@ -15,6 +15,7 @@ export const ROUTE_NAMES = {
   MOCK_INTERVIEWS: 'mock-interviews',
   INTERVIEW_RECORDS: 'interview-records',
   PROFILE: 'profile',
+  SETTINGS: 'settings',
   NOT_FOUND: 'not-found',
 } as const
 
@@ -66,6 +67,12 @@ const routes = [
     name: ROUTE_NAMES.PROFILE,
     component: () => import('../views/ProfileView.vue'),
     meta: { requiresAuth: true, title: '个人主页' },
+  },
+  {
+    path: '/settings',
+    name: ROUTE_NAMES.SETTINGS,
+    component: () => import('../views/SettingsView.vue'),
+    meta: { requiresAuth: true, title: '设置' },
   },
   {
     path: '/:pathMatch(.*)*',

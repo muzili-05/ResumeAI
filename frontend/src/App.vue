@@ -8,13 +8,11 @@ import {
   User,
 } from '@element-plus/icons-vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
-import { logout as requestLogout } from './api'
-import { AUTH_CHANGED_EVENT, clearToken, getToken, TOKEN_KEY } from './auth/session'
+import { RouterLink, RouterView, useRoute } from 'vue-router'
+import { AUTH_CHANGED_EVENT, getToken, TOKEN_KEY } from './auth/session'
 import { useCurrentUser } from './composables/useCurrentUser'
 import { ROUTE_NAMES } from './router'
 
-const router = useRouter()
 const route = useRoute()
 const loggedIn = ref(Boolean(getToken()))
 const analysisRoute = computed(() => route.name === ROUTE_NAMES.RESUME_OPTIMIZE)
@@ -29,13 +27,6 @@ function handleStorageChange(event: StorageEvent): void {
   if (event.key === TOKEN_KEY || event.key === null) {
     refreshAuthState()
   }
-}
-
-// 先让后端删除登录态，再清本地 token；接口失败也要退出，不拦着用户
-async function logout(): Promise<void> {
-  await requestLogout().catch(() => undefined)
-  clearToken()
-  await router.push({ name: ROUTE_NAMES.LOGIN })
 }
 
 // 登录、退出都会改变 loggedIn：登录后拉取资料，退出后清空；immediate 让页面刚打开时也执行一次
@@ -82,16 +73,9 @@ onBeforeUnmount(() => {
       <RouterLink :to="{ name: ROUTE_NAMES.PROFILE }" class="app-sidebar__profile"
         ><el-icon><User /></el-icon><span>个人主页</span></RouterLink
       >
-      <el-dropdown class="app-sidebar__settings" trigger="click" placement="right-end">
-        <button type="button" aria-label="设置">
-          <el-icon><Setting /></el-icon><span>设置</span>
-        </button>
-        <template #dropdown>
-          <el-dropdown-menu>
-            <el-dropdown-item @click="logout">退出登录</el-dropdown-item>
-          </el-dropdown-menu>
-        </template>
-      </el-dropdown>
+      <RouterLink :to="{ name: ROUTE_NAMES.SETTINGS }" class="app-sidebar__settings"
+        ><el-icon><Setting /></el-icon><span>设置</span></RouterLink
+      >
     </el-aside>
     <el-container direction="vertical">
       <el-header v-if="!loggedIn" class="app-header">
