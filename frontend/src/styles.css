@@ -1375,7 +1375,12 @@ pre {
 }
 .hero-actions {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+/* 去掉 Element Plus 相邻按钮的左边距，换行后才能左对齐 */
+.hero-actions .el-button + .el-button {
+  margin-left: 0;
 }
 .demo-hero {
   max-width: 1060px;
