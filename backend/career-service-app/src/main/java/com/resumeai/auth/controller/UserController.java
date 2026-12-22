@@ -47,8 +47,14 @@ public class UserController {
 
 
 
+    /** 只挑页面需要的字段返回，不带 id。 */
     private UserProfileResponse toUserProfileResponse(UserAccount userAccount) {
-        return new UserProfileResponse(userAccount.username(),userAccount.nickname());
+        return new UserProfileResponse(
+                userAccount.username(),
+                userAccount.nickname(),
+                userAccount.email(),
+                userAccount.createTime()
+        );
     }
 
 }

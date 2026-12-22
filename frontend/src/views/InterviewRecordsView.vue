@@ -7,6 +7,7 @@ import {
   listInterviewSessions,
   type InterviewSession,
 } from '../api'
+import { averageScoreOf, roleSummary, statusLabel, statusType } from '../utils/interview'
 
 const lifecycleController = new AbortController()
 const sessions = ref<InterviewSession[]>([])
@@ -18,39 +19,12 @@ const error = ref('')
 const completedCount = computed(
   () => sessions.value.filter((session) => session.status === 'COMPLETED').length,
 )
-const averageScore = computed(() => {
-  const scores = sessions.value
-    .map((session) => session.overallScore)
-    .filter((score): score is number => score != null)
-  if (!scores.length) return null
-  return Math.round(scores.reduce((total, score) => total + score, 0) / scores.length)
-})
+const averageScore = computed(() => averageScoreOf(sessions.value))
 
 function formatDate(value: string | null): string {
   if (!value) return '--'
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN', { hour12: false })
-}
-
-function statusLabel(status: string): string {
-  if (status === 'COMPLETED') return '已完成'
-  if (status === 'ACTIVE') return '进行中'
-  return status
-}
-
-function statusType(status: string): 'success' | 'primary' | 'info' {
-  if (status === 'COMPLETED') return 'success'
-  if (status === 'ACTIVE') return 'primary'
-  return 'info'
-}
-
-function roleSummary(jobDescription: string): string {
-  const firstLine = jobDescription
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .find(Boolean)
-  if (!firstLine) return '未填写岗位名称'
-  return firstLine.length > 36 ? `${firstLine.slice(0, 36)}…` : firstLine
 }
 
 async function openSession(id: number): Promise<void> {

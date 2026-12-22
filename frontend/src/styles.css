@@ -76,19 +76,14 @@ body {
 .app-sidebar__logout .el-icon {
   font-size: 21px;
 }
-.app-sidebar__nav a.router-link-active {
+.app-sidebar__nav a.router-link-active,
+.app-sidebar__profile.router-link-active {
   color: var(--cp-blue) !important;
   background: var(--cp-blue-soft);
 }
 .app-sidebar__profile {
   margin: auto 8px 0;
   width: calc(100% - 16px);
-}
-/* el-button 内部包的那层 span 默认横排，侧边栏太窄，改成和导航项一样图标在上、文字在下 */
-.app-sidebar__profile > span {
-  flex-direction: column;
-  gap: 6px;
-  max-width: 100%;
 }
 .app-sidebar__profile-name {
   display: block;
@@ -101,9 +96,10 @@ body {
   margin: 4px 8px 16px;
   width: calc(100% - 16px);
 }
-/* Element Plus 给相邻按钮加了 margin-left: 12px，这里抵消掉 */
-.app-sidebar__profile + .app-sidebar__logout.el-button {
-  margin-left: 8px;
+/* el-button 把图标和文字包在一层横排的 span 里，改成和导航项一样图标在上、文字在下 */
+.app-sidebar__logout > span {
+  flex-direction: column;
+  gap: 6px;
 }
 .app-header {
   display: flex;
@@ -824,7 +820,7 @@ nav a.router-link-active {
     width: 64px !important;
   }
   .app-sidebar__nav a span,
-  .app-sidebar__logout span,
+  .app-sidebar__logout > span > span,
   .app-sidebar__profile-name {
     display: none;
   }
@@ -1362,6 +1358,85 @@ pre {
   color: var(--cp-navy);
   font-size: 28px;
 }
+.profile-card {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 22px !important;
+}
+.profile-card__avatar {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--cp-blue);
+  background: var(--cp-blue-soft);
+  font-size: 30px;
+  font-weight: 700;
+}
+.profile-card__body {
+  flex: 1;
+  min-width: 0;
+}
+.profile-card__body h2 {
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+.profile-card__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 0;
+}
+.profile-card__facts dt {
+  color: var(--cp-muted);
+  font-size: 12px;
+}
+.profile-card__facts dd {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+/* 网格子项默认不会比内容窄，长文件名会撑宽整页 */
+.profile-page .two-column > .content-card {
+  min-width: 0;
+}
+.profile-page .card-title-row a {
+  flex: none;
+  color: var(--cp-blue);
+  font-size: 14px;
+  line-height: 28px;
+  text-decoration: none;
+}
+.profile-recent-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--cp-line);
+  color: var(--cp-navy);
+  text-decoration: none;
+}
+.profile-recent-item__main {
+  min-width: 0;
+}
+.profile-recent-item__main b,
+.profile-recent-item__main span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.profile-recent-item__main span {
+  margin-top: 4px;
+  color: var(--cp-muted);
+  font-size: 12px;
+}
+a.profile-recent-item:hover b {
+  color: var(--cp-blue);
+}
 .interview-records-layout {
   display: grid;
   grid-template-columns: 350px minmax(0, 1fr);
@@ -1589,6 +1664,10 @@ pre {
   }
 }
 @media (max-width: 680px) {
+  .profile-card {
+    align-items: flex-start;
+    flex-direction: column;
+  }
   .interview-record-metrics {
     grid-template-columns: 1fr;
   }

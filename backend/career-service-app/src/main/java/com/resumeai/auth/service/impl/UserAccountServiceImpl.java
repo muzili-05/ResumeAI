@@ -143,6 +143,12 @@ public class UserAccountServiceImpl extends ServiceImpl<UserMapper, UserEntity> 
     }
 
     private UserAccount toAccount(UserEntity entity) {
-        return new UserAccount(entity.getId(), entity.getUsername(), entity.getNickname(), entity.getEmail());
+        return new UserAccount(
+                entity.getId(),
+                entity.getUsername(),
+                entity.getNickname(),
+                entity.getEmail(),
+                entity.getCreateTime()
+        );
     }
 }

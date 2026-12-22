@@ -47,6 +47,8 @@ export interface AuthResult {
 export interface UserProfile {
   username: string
   nickname: string | null
+  email: string | null
+  createdAt: string
 }
 
 export interface UpdateNicknameRequest {

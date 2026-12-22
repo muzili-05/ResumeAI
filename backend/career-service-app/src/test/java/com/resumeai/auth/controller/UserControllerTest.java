@@ -16,6 +16,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -32,6 +33,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @ExtendWith(MockitoExtension.class)
 class UserControllerTest {
+
+    private static final LocalDateTime REGISTERED_AT = LocalDateTime.of(2026, 12, 1, 9, 30);
 
     @Mock
     private UserAccountService userAccountService;
@@ -50,20 +53,22 @@ class UserControllerTest {
     @Test
     void shouldReturnCurrentUserProfile() throws Exception {
         when(userAccountService.findByUsername("alice"))
-                .thenReturn(Optional.of(new UserAccount(1L,"alice","小李","1111@qq.com")));
+                .thenReturn(Optional.of(new UserAccount(1L, "alice", "小李", "alice@example.com", REGISTERED_AT)));
 
         mockMvc.perform(get("/api/users/me").principal(alice))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.username").value("alice"))
                 .andExpect(jsonPath("$.data.nickname").value("小李"))
-                .andExpect(jsonPath("$.data.password").doesNotExist())
-                .andExpect(jsonPath("$.data.email").doesNotExist());
+                .andExpect(jsonPath("$.data.email").value("alice@example.com"))
+                .andExpect(jsonPath("$.data.createdAt").exists())
+                .andExpect(jsonPath("$.data.id").doesNotExist())
+                .andExpect(jsonPath("$.data.password").doesNotExist());
     }
 
     @Test
     void shouldUpdateNicknameForCurrentUser() throws Exception {
         when(userAccountService.updateNickname("alice", "小李"))
-                .thenReturn(new UserAccount(1L, "alice", "小李", "1111@qq.com"));
+                .thenReturn(new UserAccount(1L, "alice", "小李", "alice@example.com", REGISTERED_AT));
 
         mockMvc.perform(put("/api/users/me/nickname")
                         .principal(alice)
@@ -72,8 +77,10 @@ class UserControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.username").value("alice"))
                 .andExpect(jsonPath("$.data.nickname").value("小李"))
-                .andExpect(jsonPath("$.data.password").doesNotExist())
-                .andExpect(jsonPath("$.data.email").doesNotExist());
+                .andExpect(jsonPath("$.data.email").value("alice@example.com"))
+                .andExpect(jsonPath("$.data.createdAt").exists())
+                .andExpect(jsonPath("$.data.id").doesNotExist())
+                .andExpect(jsonPath("$.data.password").doesNotExist());
 
         // 用户身份来自登录态，不来自请求体。
         verify(userAccountService).updateNickname("alice", "小李");
@@ -85,7 +92,7 @@ class UserControllerTest {
         String padded = "  " + trimmed + "  ";
         // 只对去掉空格后的值打桩：Controller 传给 Service 的如果还带空格，桩匹配不上，mock 返回 null，测试就会失败。
         when(userAccountService.updateNickname("alice", trimmed))
-                .thenReturn(new UserAccount(10L, "alice", trimmed, "alice@example.com"));
+                .thenReturn(new UserAccount(10L, "alice", trimmed, "alice@example.com", REGISTERED_AT));
 
         mockMvc.perform(put("/api/users/me/nickname")
                         .principal(alice)
