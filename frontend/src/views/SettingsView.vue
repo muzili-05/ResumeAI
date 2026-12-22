@@ -1,52 +1,14 @@
 <script setup lang="ts">
-import type { FormInstance, FormRules } from 'element-plus'
-import { reactive, ref, watch } from 'vue'
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { getErrorMessage, logout as requestLogout } from '../api'
+import { logout as requestLogout } from '../api'
 import { clearToken } from '../auth/session'
-import { useCurrentUser } from '../composables/useCurrentUser'
+import { FONT_FAMILY_OPTIONS, FONT_SIZE_OPTIONS, useAppearance } from '../composables/useAppearance'
 import { ROUTE_NAMES } from '../router'
 
 const router = useRouter()
-const { profile, loadError, loadProfile, saveNickname } = useCurrentUser()
-
-const saving = ref(false)
+const { fontSize, fontFamily } = useAppearance()
 const loggingOut = ref(false)
-const formRef = ref<FormInstance>()
-const form = reactive({ nickname: '' })
-// 前端先拦一遍，少发无效请求；后端 UpdateNicknameRequest 还会再校验一次
-const rules: FormRules<typeof form> = {
-  nickname: [
-    { required: true, whitespace: true, message: '请输入昵称', trigger: 'blur' },
-    { max: 32, message: '昵称不能超过 32 个字符', trigger: 'blur' },
-  ],
-}
-
-// 资料是异步加载的，拿到后再填进输入框；保存成功后也会走到这里
-watch(
-  profile,
-  (current) => {
-    form.nickname = current?.nickname ?? ''
-  },
-  { immediate: true },
-)
-
-/** 保存昵称，成功后右上角和个人主页同步更新。 */
-async function submitNickname(): Promise<void> {
-  if (saving.value) return
-  const valid = await formRef.value?.validate().catch(() => false)
-  if (!valid) return
-
-  saving.value = true
-  try {
-    await saveNickname(form.nickname)
-    ElMessage.success('昵称已更新')
-  } catch (error: unknown) {
-    ElMessage.error(getErrorMessage(error, '昵称修改失败'))
-  } finally {
-    saving.value = false
-  }
-}
 
 /** 先让后端删除登录态，再清本地 token；接口失败也要退出，不拦着用户。 */
 async function logout(): Promise<void> {
@@ -67,38 +29,36 @@ async function logout(): Promise<void> {
     </header>
 
     <section class="content-card compact-card">
-      <h2>个人资料</h2>
-      <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" show-icon>
-        <template #default
-          ><el-button size="small" @click="loadProfile">重新加载</el-button></template
-        >
-      </el-alert>
-      <el-form
-        v-else
-        ref="formRef"
-        v-loading="!profile"
-        class="settings-form"
-        :model="form"
-        :rules="rules"
-        label-position="top"
-        @submit.prevent="submitNickname"
-      >
-        <el-form-item label="昵称" prop="nickname">
-          <el-input
-            v-model.trim="form.nickname"
-            :maxlength="32"
-            show-word-limit
-            placeholder="请输入昵称"
-          />
-        </el-form-item>
-        <el-button type="primary" native-type="submit" :loading="saving">保存</el-button>
-      </el-form>
+      <h2>显示</h2>
+      <p class="muted">选择后立即生效，只保存在当前浏览器。</p>
+      <div class="settings-row">
+        <span>字号</span>
+        <el-radio-group v-model="fontSize" aria-label="字号">
+          <el-radio-button
+            v-for="option in FONT_SIZE_OPTIONS"
+            :key="option.value"
+            :value="option.value"
+            >{{ option.label }}</el-radio-button
+          >
+        </el-radio-group>
+      </div>
+      <div class="settings-row">
+        <span>字体</span>
+        <el-radio-group v-model="fontFamily" aria-label="字体">
+          <el-radio-button
+            v-for="option in FONT_FAMILY_OPTIONS"
+            :key="option.value"
+            :value="option.value"
+            >{{ option.label }}</el-radio-button
+          >
+        </el-radio-group>
+      </div>
     </section>
 
     <section class="content-card compact-card">
       <h2>账号</h2>
       <div class="settings-row">
-        <p class="muted">退出后需要重新输入用户名和密码才能登录。</p>
+        <span>退出后需要重新输入用户名和密码才能登录。</span>
         <el-button type="danger" plain :loading="loggingOut" @click="logout">退出登录</el-button>
       </div>
     </section>
