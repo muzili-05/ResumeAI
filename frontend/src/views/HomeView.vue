@@ -1,9 +1,15 @@
 <script setup lang="ts">
+import { getToken } from '../auth/session'
+import HomeWorkbench from '../components/HomeWorkbench.vue'
 import { ROUTE_NAMES } from '../router'
+
+// 登录和退出都会离开本页，进入时读一次就够
+const loggedIn = Boolean(getToken())
 </script>
 
 <template>
-  <section class="hero demo-hero">
+  <HomeWorkbench v-if="loggedIn" />
+  <section v-else class="hero demo-hero">
     <el-tag type="primary">DeepSeek 驱动 · 模型异常时自动本地降级</el-tag>
     <h1>从岗位匹配分析，到动态模拟面试</h1>
     <p>

@@ -1,4 +1,14 @@
-import type { ResumeProfile, ResumeStatus } from '../api/types'
+import type { AiJobStatus, ResumeProfile, ResumeStatus } from '../api/types'
+
+/** 岗位匹配没有分数时显示的状态；有分数的直接显示分数，所以“成功却没分数”就是结果无效。 */
+export const AI_JOB_STATUS_LABELS: Record<AiJobStatus, string> = {
+  PENDING: '排队中',
+  RUNNING: '分析中',
+  WAITING_HUMAN: '待确认',
+  SUCCEEDED: '结果无效',
+  FAILED: '失败',
+  CANCELLED: '已取消',
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)

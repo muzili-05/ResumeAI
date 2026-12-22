@@ -177,9 +177,9 @@ onBeforeUnmount(() => lifecycleController.abort())
             v-for="resume in resumes"
             :key="resume.id"
             :to="{ name: ROUTE_NAMES.RESUME_DETAIL, params: { id: resume.id } }"
-            class="profile-recent-item"
+            class="recent-item"
           >
-            <span class="profile-recent-item__main">
+            <span class="recent-item__main">
               <b>{{ resume.originalFilename }}</b>
               <span>{{ formatDate(resume.createdAt) }}</span>
             </span>
@@ -195,8 +195,8 @@ onBeforeUnmount(() => lifecycleController.abort())
             <RouterLink :to="{ name: ROUTE_NAMES.INTERVIEW_RECORDS }">全部记录</RouterLink>
           </div>
           <el-empty v-if="sessions?.length === 0" description="还没有模拟面试" :image-size="80" />
-          <div v-for="session in recentSessions" :key="session.id" class="profile-recent-item">
-            <span class="profile-recent-item__main">
+          <div v-for="session in recentSessions" :key="session.id" class="recent-item">
+            <span class="recent-item__main">
               <b>{{ roleSummary(session.jobDescription) }}</b>
               <span
                 >{{ formatDate(session.startedAt) }} · {{ session.overallScore ?? '--' }} 分</span

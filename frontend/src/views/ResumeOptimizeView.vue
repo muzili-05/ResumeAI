@@ -31,18 +31,10 @@ import RequirementSidebar from '../components/analysis/RequirementSidebar.vue'
 import RequirementStatusTag from '../components/analysis/RequirementStatusTag.vue'
 import { ROUTE_NAMES } from '../router'
 import { buildAnalysisWorkspace } from '../utils/analysis-view-model'
-import { formatDate, parseResumeProfile } from '../utils/resume'
+import { AI_JOB_STATUS_LABELS, formatDate, parseResumeProfile } from '../utils/resume'
 
 const MAX_JOB_DESCRIPTION_LENGTH = 20_000
 const TERMINAL = new Set<AiJobStatus>(['SUCCEEDED', 'FAILED', 'CANCELLED'])
-const HISTORY_STATUS_LABELS: Record<AiJobStatus, string> = {
-  PENDING: '排队中',
-  RUNNING: '分析中',
-  WAITING_HUMAN: '待确认',
-  SUCCEEDED: '结果无效',
-  FAILED: '失败',
-  CANCELLED: '已取消',
-}
 const route = useRoute()
 const router = useRouter()
 const resume = ref<ResumeDetail | null>(null)
@@ -509,7 +501,7 @@ onBeforeUnmount(() => {
           <span class="analysis-history__meta">
             <span>{{ formatDate(record.createdAt) }}</span>
             <b v-if="record.score !== null">{{ record.score }} 分</b>
-            <em v-else>{{ HISTORY_STATUS_LABELS[record.status] }}</em>
+            <em v-else>{{ AI_JOB_STATUS_LABELS[record.status] }}</em>
           </span>
         </button>
       </div>

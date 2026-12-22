@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import {
   finishInterview,
   getErrorMessage,
@@ -16,6 +17,7 @@ const MAX_JOB_DESCRIPTION_LENGTH = 20_000
 const MAX_ANSWER_LENGTH = 10_000
 const MIN_EFFECTIVE_ANSWER_LENGTH = 10
 
+const route = useRoute()
 const lifecycleController = new AbortController()
 const resumes = ref<ResumeDetail[]>([])
 const sessions = ref<InterviewSession[]>([])
@@ -171,7 +173,12 @@ async function openSession(sessionId: number): Promise<void> {
   }
 }
 
-onMounted(() => void loadOverview())
+onMounted(async () => {
+  await loadOverview()
+  // 从总览点“继续面试”过来时，直接打开那一场
+  const sessionId = Number(route.query.sessionId)
+  if (sessionId) await openSession(sessionId)
+})
 onBeforeUnmount(() => lifecycleController.abort())
 </script>
 
@@ -334,7 +341,10 @@ onBeforeUnmount(() => lifecycleController.abort())
                 >
                   {{ turn.score }} 分
                 </el-tag>
-                <el-tag effect="plain" :type="turn.evaluationSource === 'DEEPSEEK' ? 'success' : 'info'">
+                <el-tag
+                  effect="plain"
+                  :type="turn.evaluationSource === 'DEEPSEEK' ? 'success' : 'info'"
+                >
                   {{ turn.evaluationSource === 'DEEPSEEK' ? 'AI 评分' : '规则估分' }}
                 </el-tag>
               </div>
