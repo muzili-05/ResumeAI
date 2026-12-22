@@ -35,7 +35,8 @@ frontend/src/**/*.tsbuildinfo
 /.verification/
 /output/
 /tmp/
-/.claude/launch.json
+/.claude/
+/AGENTS.md
 
 # Python 服务
 .venv/
