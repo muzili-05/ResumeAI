@@ -41,3 +41,6 @@ frontend/src/**/*.tsbuildinfo
 # Python 服务
 .venv/
 __pycache__/
+
+# 个人简历和学习资料，不公开
+/PDF/
