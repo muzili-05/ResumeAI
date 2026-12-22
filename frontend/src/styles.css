@@ -1745,6 +1745,14 @@ a.profile-recent-item:hover b {
   }
 }
 @media (max-width: 680px) {
+  .hero {
+    margin: 16px auto;
+    padding: 24px 18px;
+  }
+  .hero h1 {
+    font-size: calc(26px * var(--cp-font-scale));
+    text-wrap: balance;
+  }
   .profile-card {
     align-items: flex-start;
     flex-direction: column;
