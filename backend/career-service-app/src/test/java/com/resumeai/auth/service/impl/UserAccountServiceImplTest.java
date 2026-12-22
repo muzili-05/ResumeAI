@@ -126,18 +126,20 @@ class UserAccountServiceImplTest {
 
         UserAccount account = service.updateNickname("alice", "  小李  ");
 
-        // TODO(子任务 5，你来补)：
-        //  1. 返回值 account 的 nickname 是 "小李"；
-        //  2. 用 ArgumentCaptor 抓住写库时传给 userMapper 的 UserEntity，断言它的 nickname 也是 "小李"。
-        //     抓 userMapper 的哪个方法，取决于你在 Service 里用的是哪种更新写法。
+        assertThat(account.nickname()).isEqualTo("小李");
+        ArgumentCaptor<UserEntity> captor = ArgumentCaptor.forClass(UserEntity.class);
+        verify(userMapper).updateById(captor.capture());
+        assertThat(captor.getValue().getNickname()).isEqualTo("小李");
     }
 
     @Test
     void shouldRejectNicknameUpdateForUnknownUser() {
         when(userMapper.selectOne(any(), eq(false))).thenReturn(null);
 
-        // TODO(子任务 5，你来补)：断言 service.updateNickname("ghost", "小李") 抛出 BusinessException，
-        //  错误码用你在 Service 里选的那个（参照上面的 shouldReturnConflictWhenUsernameAlreadyExists）。
+        assertThatThrownBy(() -> service.updateNickname("ghost", "小李"))
+                .isInstanceOfSatisfying(BusinessException.class, exception ->
+                        assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.UNAUTHORIZED)
+                );
     }
 
     private UserEntity user(String username, String encodedPassword) {

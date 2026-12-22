@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -48,7 +49,6 @@ class UserControllerTest {
 
     @Test
     void shouldReturnCurrentUserProfile() throws Exception {
-        // TODO(子任务 5，你来补)：让 /me 里调用的 Service 方法返回 alice 的账户（带昵称 "小李"）
         when(userAccountService.findByUsername("alice"))
                 .thenReturn(Optional.of(new UserAccount(1L,"alice","小李","1111@qq.com")));
 
@@ -58,13 +58,10 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.data.nickname").value("小李"))
                 .andExpect(jsonPath("$.data.password").doesNotExist())
                 .andExpect(jsonPath("$.data.email").doesNotExist());
-
-        // TODO(子任务 5，你来补)：断言 $.data.username、$.data.nickname 的值，以及 $.data.password 不存在
     }
 
     @Test
     void shouldUpdateNicknameForCurrentUser() throws Exception {
-        // TODO(子任务 5，你来补)：让 updateNickname 返回昵称为 "小李" 的 alice 账户
         when(userAccountService.updateNickname("alice", "小李"))
                 .thenReturn(new UserAccount(1L, "alice", "小李", "1111@qq.com"));
 
@@ -78,10 +75,8 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.data.password").doesNotExist())
                 .andExpect(jsonPath("$.data.email").doesNotExist());
 
+        // 用户身份来自登录态，不来自请求体。
         verify(userAccountService).updateNickname("alice", "小李");
-        // TODO(子任务 5，你来补)：
-        //  1. 断言 $.data.nickname 是 "小李"；
-        //  2. verify Service 收到的用户名是 "alice"，也就是用户身份来自 token，不来自请求体。
     }
 
     @Test
@@ -97,8 +92,6 @@ class UserControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nickname\":\"" + padded + "\"}"))
                 .andExpect(status().isOk());
-
-        // 去掉首尾空格后是 32 个字符，按规则应该通过。如果这条返回 400，想想 @Size 校验的是去空格之前还是之后的值。
     }
 
     @ParameterizedTest
@@ -113,10 +106,9 @@ class UserControllerTest {
                         .principal(alice)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
 
-        // TODO(子任务 5，你来补)：
-        //  1. 断言 $.code 是 "VALIDATION_FAILED"；
-        //  2. 断言 Service 完全没有被调用（参照 ResumeControllerTest 的 verifyNoInteractions）。
+        verifyNoInteractions(userAccountService);
     }
 }

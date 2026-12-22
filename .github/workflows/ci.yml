@@ -43,54 +43,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate production compose
         run: docker compose --env-file .env.prod.example -f compose.prod.yml config --quiet
+      # Dockerfile 用国内镜像源，GitHub 的机器在海外，构建前换回官方源。
+      - name: Use official package registries
+        run: |
+          echo '<settings/>' > backend/deploy/maven-settings.xml
+          sed -i 's# --registry=https://mirrors.tencent.com/npm/##' frontend/Dockerfile
       - name: Build production images
         run: docker compose --env-file .env.prod.example -f compose.prod.yml build backend frontend
-
-  deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [backend, frontend, compose]
-    runs-on: ubuntu-latest
-    environment: production
-    steps:
-      - uses: actions/checkout@v4
-      - name: Deploy over SSH
-        env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
-        run: |
-          test -n "$DEPLOY_HOST" -a -n "$DEPLOY_USER" -a -n "$DEPLOY_KEY"
-          install -m 600 /dev/null deploy_key
-          printf '%s\n' "$DEPLOY_KEY" > deploy_key
-          # deploy_key sits in the checkout; it must never enter the release archive.
-          tar -czf /tmp/release.tar.gz --exclude=.git --exclude=deploy_key .
-          scp -i deploy_key -o StrictHostKeyChecking=accept-new /tmp/release.tar.gz "$DEPLOY_USER@$DEPLOY_HOST:/tmp/resumeai-release.tar.gz"
-          ssh -i deploy_key "$DEPLOY_USER@$DEPLOY_HOST" 'set -eu
-            cd /opt/careerpilot
-            release_id=$(date +%Y%m%d%H%M%S)
-            release_dir="/opt/careerpilot/releases/$release_id"
-            previous=$(readlink -f /opt/careerpilot/current 2>/dev/null || true)
-            sudo mkdir -p "$release_dir"
-            sudo tar -xzf /tmp/resumeai-release.tar.gz -C "$release_dir"
-            sudo ln -sfn "$release_dir" /opt/careerpilot/current
-            cd /opt/careerpilot/current
-            compose="sudo docker compose --env-file /opt/careerpilot/.env.prod -f compose.prod.yml"
-            if ! $compose up -d --build; then
-              if [ -n "$previous" ]; then sudo ln -sfn "$previous" /opt/careerpilot/current; fi
-              exit 1
-            fi
-            ready=0
-            for i in $(seq 1 30); do
-              if curl -fsS --max-time 5 http://127.0.0.1:8080/healthz >/dev/null; then ready=1; break; fi
-              sleep 5
-            done
-            if [ "$ready" -ne 1 ]; then
-              echo "release health check failed; rolling back" >&2
-              if [ -n "$previous" ]; then
-                sudo ln -sfn "$previous" /opt/careerpilot/current
-                cd /opt/careerpilot/current
-                $compose up -d
-              fi
-              exit 1
-            fi
-            $compose ps'
