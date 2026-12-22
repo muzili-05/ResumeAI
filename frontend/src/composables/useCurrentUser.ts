@@ -2,14 +2,16 @@ import { computed, ref } from 'vue'
 import { getErrorMessage, getMe, updateNickname } from '../api'
 import type { UserProfile } from '../api/types'
 
-// 放在函数外面：侧边栏和个人主页拿到的是同一份资料，一处修改两处同步
+// 放在函数外面：右上角和个人主页拿到的是同一份资料，一处修改两处同步
 const profile = ref<UserProfile | null>(null)
 const loadError = ref('')
 
-/** 当前登录用户的资料，侧边栏和个人主页共用。 */
+/** 当前登录用户的资料，右上角和个人主页共用。 */
 export function useCurrentUser() {
   // 优先显示昵称，没有昵称用用户名，资料还没拿到时显示占位文字
   const displayName = computed(() => profile.value?.nickname ?? profile.value?.username ?? '我的')
+  // 没有头像图片，用名字的第一个字代替
+  const avatarText = computed(() => displayName.value.charAt(0).toUpperCase())
 
   /** 拉取资料；token 失效时 http.ts 的拦截器会跳转到登录页，这里只记录错误文案。 */
   async function loadProfile(): Promise<void> {
@@ -33,5 +35,5 @@ export function useCurrentUser() {
     loadError.value = ''
   }
 
-  return { profile, loadError, displayName, loadProfile, saveNickname, clearProfile }
+  return { profile, loadError, displayName, avatarText, loadProfile, saveNickname, clearProfile }
 }

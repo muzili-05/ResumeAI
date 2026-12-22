@@ -21,7 +21,7 @@ import { formatDate, statusLabel, statusType } from '../utils/resume'
 
 const RECENT_SIZE = 5
 
-const { profile, loadError, displayName, loadProfile, saveNickname } = useCurrentUser()
+const { profile, loadError, displayName, avatarText, loadProfile, saveNickname } = useCurrentUser()
 
 const lifecycleController = new AbortController()
 const resumes = ref<ResumeDetail[]>([])
@@ -119,7 +119,7 @@ onBeforeUnmount(() => lifecycleController.abort())
     </el-alert>
     <div v-else v-loading="!profile" class="content-card compact-card profile-card">
       <div class="profile-card__avatar" aria-hidden="true">
-        {{ displayName.charAt(0).toUpperCase() }}
+        {{ avatarText }}
       </div>
       <div class="profile-card__body">
         <h2>{{ displayName }}</h2>

@@ -19,7 +19,7 @@ const route = useRoute()
 const loggedIn = ref(Boolean(getToken()))
 const analysisRoute = computed(() => route.name === ROUTE_NAMES.RESUME_OPTIMIZE)
 
-const { displayName, loadProfile, clearProfile } = useCurrentUser()
+const { displayName, avatarText, loadProfile, clearProfile } = useCurrentUser()
 
 function refreshAuthState() {
   loggedIn.value = Boolean(getToken())
@@ -79,18 +79,21 @@ onBeforeUnmount(() => {
           ><el-icon><DataAnalysis /></el-icon><span>面试记录</span></RouterLink
         >
       </nav>
-      <RouterLink
-        :to="{ name: ROUTE_NAMES.PROFILE }"
-        class="app-sidebar__profile"
-        :title="displayName"
-        ><el-icon><User /></el-icon
-        ><span class="app-sidebar__profile-name">{{ displayName }}</span></RouterLink
+      <RouterLink :to="{ name: ROUTE_NAMES.PROFILE }" class="app-sidebar__profile"
+        ><el-icon><User /></el-icon><span>个人主页</span></RouterLink
       >
-      <el-button link class="app-sidebar__logout" @click="logout"
-        ><el-icon><Setting /></el-icon><span>退出</span></el-button
-      >
+      <el-dropdown class="app-sidebar__settings" trigger="click" placement="right-end">
+        <button type="button" aria-label="设置">
+          <el-icon><Setting /></el-icon><span>设置</span>
+        </button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item @click="logout">退出登录</el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
     </el-aside>
-    <el-container>
+    <el-container direction="vertical">
       <el-header v-if="!loggedIn" class="app-header">
         <div class="brand">CareerPilot</div>
         <nav>
@@ -98,6 +101,16 @@ onBeforeUnmount(() => {
           ><RouterLink :to="{ name: ROUTE_NAMES.LOGIN }">登录</RouterLink>
         </nav>
       </el-header>
+      <div v-else-if="!analysisRoute" class="app-topbar">
+        <RouterLink
+          :to="{ name: ROUTE_NAMES.PROFILE }"
+          class="app-topbar__user"
+          :title="displayName"
+        >
+          <span class="app-topbar__avatar" aria-hidden="true">{{ avatarText }}</span>
+          <span class="app-topbar__name">{{ displayName }}</span>
+        </RouterLink>
+      </div>
       <el-main :class="['app-main', { 'app-main--analysis': analysisRoute }]"
         ><RouterView
       /></el-main>
