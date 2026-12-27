@@ -1,6 +1,7 @@
 package com.resumeai.modelgateway;
 
 import com.resumeai.guardrail.PiiMasker;
+import com.resumeai.modelgateway.agy.AgyClient;
 import com.resumeai.modelgateway.deepseek.DeepSeekClient;
 import com.resumeai.modelgateway.deepseek.DeepSeekChatResult;
 import com.resumeai.observability.ResumeAiMetrics;
@@ -22,27 +23,31 @@ import java.util.Optional;
 @Slf4j
 public class DefaultModelGateway implements ModelGateway {
     private final DeepSeekClient deepSeekClient;
+    private final AgyClient agyClient;
     private final ModelGatewayProperties properties;
     private final Clock modelGatewayClock;
     private final ResumeAiMetrics metrics;
 
     public DefaultModelGateway(
             DeepSeekClient deepSeekClient,
+            AgyClient agyClient,
             ModelGatewayProperties properties,
             Clock modelGatewayClock
     ) {
-        this(deepSeekClient, properties, modelGatewayClock, null);
+        this(deepSeekClient, agyClient, properties, modelGatewayClock, null);
     }
 
     // Spring 必须使用带指标的构造器，否则模型调用与降级指标不会被记录。
     @Autowired
     public DefaultModelGateway(
             DeepSeekClient deepSeekClient,
+            AgyClient agyClient,
             ModelGatewayProperties properties,
             Clock modelGatewayClock,
             ResumeAiMetrics metrics
     ) {
         this.deepSeekClient = deepSeekClient;
+        this.agyClient = agyClient;
         this.properties = properties;
         this.modelGatewayClock = modelGatewayClock;
         this.metrics = metrics;
@@ -61,7 +66,7 @@ public class DefaultModelGateway implements ModelGateway {
             log.info("使用本地演示模型：event=model_gateway_local_demo useCase={} model={}", request.useCase(), properties.getModelName());
             return Optional.empty();
         }
-        if (!"deepseek".equals(provider)) {
+        if (!"deepseek".equals(provider) && !"agy".equals(provider)) {
             recordFallback(request, "unknown_provider", 0);
             log.warn("未知的模型提供方：event=model_gateway_unknown_provider provider={} useCase={}", provider, request.useCase());
             return Optional.empty();
@@ -74,12 +79,14 @@ public class DefaultModelGateway implements ModelGateway {
         long startedAt = modelGatewayClock.millis();
         Optional<DeepSeekChatResult> response;
         try {
-            response = deepSeekClient.chatJsonWithUsage(
-                    request.systemPrompt(),
-                    userPrompt,
-                    request.maxOutputTokens(),
-                    request.temperature()
-            );
+            response = "agy".equals(provider)
+                    ? Optional.of(agyClient.chatJson(properties.getModelName(), request.systemPrompt(), userPrompt))
+                    : deepSeekClient.chatJsonWithUsage(
+                            request.systemPrompt(),
+                            userPrompt,
+                            request.maxOutputTokens(),
+                            request.temperature()
+                    );
         } catch (RuntimeException exception) {
             // 外部模型保护组件失败时，继续走业务层的 LOCAL_DEMO/规则降级。
             log.warn("模型提供方调用失败：event=model_gateway_provider_failure provider={} useCase={} reason={}",

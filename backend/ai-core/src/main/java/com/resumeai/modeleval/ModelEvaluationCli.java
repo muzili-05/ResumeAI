@@ -2,6 +2,7 @@ package com.resumeai.modeleval;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.resumeai.modelgateway.agy.AgyClient;
 import com.resumeai.modelgateway.deepseek.DeepSeekClient;
 import com.resumeai.analysis.service.impl.AiCareerServiceImpl;
 import com.resumeai.modelgateway.DefaultModelGateway;
@@ -74,7 +75,8 @@ public final class ModelEvaluationCli {
                 options.modelName(),
                 options.timeoutSeconds()
         );
-        DefaultModelGateway gateway = new DefaultModelGateway(deepSeekClient, properties, Clock.systemUTC());
+        AgyClient agyClient = new AgyClient(System.getenv("LOCALAPPDATA") + "/agy/bin/agy.exe", options.timeoutSeconds());
+        DefaultModelGateway gateway = new DefaultModelGateway(deepSeekClient, agyClient, properties, Clock.systemUTC());
         AiCareerServiceImpl service = new AiCareerServiceImpl(wrapGateway.apply(gateway), OBJECT_MAPPER);
         // 网关和服务各持一份配置时，服务内的输入预算会停在默认值，必须共用同一份。
         service.setModelGatewayProperties(properties);

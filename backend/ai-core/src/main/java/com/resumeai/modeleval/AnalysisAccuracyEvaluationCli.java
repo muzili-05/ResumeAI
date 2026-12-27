@@ -124,7 +124,7 @@ public final class AnalysisAccuracyEvaluationCli {
     private static void validate(ModelEvaluationCli.CliOptions options) {
         if (options.datasetPath() == null) {
             throw new IllegalArgumentException("Usage: AnalysisAccuracyEvaluationCli --dataset=<json> --output=<json> "
-                    + "[--provider=deepseek|local-demo] [--model-name=...] [--max-prompt-chars=16000] [--repeat=1]");
+                    + "[--provider=deepseek|agy|local-demo] [--model-name=...] [--max-prompt-chars=16000] [--repeat=1]");
         }
         if ("deepseek".equals(options.provider()) && (options.apiKey() == null || options.apiKey().isBlank())) {
             throw new IllegalStateException("DEEPSEEK_API_KEY is empty; cannot run real provider evaluation.");

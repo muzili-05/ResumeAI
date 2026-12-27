@@ -8,6 +8,8 @@ param(
     [int]$WorkerPort = 8082,
     # 额外启动简历解析 Worker：业务进程不再消费解析队列，由 Worker 消费（与生产 resume-worker 角色一致）。
     [switch]$WithWorker,
+    # 用本机 agy 命令行（Hydrogen 低档）代替本地演示模型。
+    [switch]$UseAgy,
     [switch]$SkipBuild
 )
 
@@ -116,7 +118,7 @@ $businessError = Join-Path $stateDir 'career-service.err.log'
 $workerOut = Join-Path $stateDir 'resume-worker.out.log'
 $workerError = Join-Path $stateDir 'resume-worker.err.log'
 $saved = @{}
-foreach ($name in @('AI_INTERNAL_TOKEN','AI_MODEL_PROVIDER','RAG_ENABLED','AI_SERVICE_BASE_URL','SERVER_PORT') + @($workerRoleEnvironment.Keys)) {
+foreach ($name in @('AI_INTERNAL_TOKEN','AI_MODEL_PROVIDER','AI_MODEL_NAME','AI_JOB_MODEL_NAME','RESUME_CACHE_SCHEMAVERSION','RAG_ENABLED','AI_SERVICE_BASE_URL','SERVER_PORT') + @($workerRoleEnvironment.Keys)) {
     $saved[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
 }
 
@@ -125,7 +127,14 @@ $businessProcess = $null
 $workerProcess = $null
 try {
     $env:AI_INTERNAL_TOKEN = $InternalToken
-    $env:AI_MODEL_PROVIDER = 'local-demo'
+    $env:AI_MODEL_PROVIDER = if ($UseAgy) { 'agy' } else { 'local-demo' }
+    if ($UseAgy) {
+        $env:AI_MODEL_NAME = 'gemini-4-hydrogen-low'
+        # 分析任务按模型名去重，不一起改会直接返回旧模型的结果。
+        $env:AI_JOB_MODEL_NAME = $env:AI_MODEL_NAME
+        # Redis 里的分析结果缓存不区分模型，换一个版本号隔开。
+        $env:RESUME_CACHE_SCHEMAVERSION = 'agy'
+    }
     $env:RAG_ENABLED = 'false'
     $env:SERVER_PORT = [string]$AiPort
     # JDK 17 在中文 Windows 上默认按 GBK 写日志，重定向到文件后用 UTF-8 打开会乱码，所以三个进程都显式指定 UTF-8。

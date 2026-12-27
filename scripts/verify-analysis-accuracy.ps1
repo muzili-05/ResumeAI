@@ -10,7 +10,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('deepseek', 'local-demo')]
+    [ValidateSet('deepseek', 'agy', 'local-demo')]
     [string]$Provider = 'deepseek',
     [string]$ModelName = '',
     [int]$MaxPromptChars = 16000,
@@ -24,7 +24,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $backend = (Resolve-Path "$PSScriptRoot\..\backend").Path
 $aiJar = Join-Path $backend 'career-ai-service-app\target\career-ai-service-app-0.0.1-SNAPSHOT.jar'
-if (-not $ModelName) { $ModelName = if ($Provider -eq 'deepseek') { 'deepseek-v4-flash' } else { 'local-deterministic-baseline' } }
+if (-not $ModelName) { $ModelName = @{ deepseek = 'deepseek-v4-flash'; agy = 'gemini-4-hydrogen-low'; 'local-demo' = 'local-deterministic-baseline' }[$Provider] }
 if (-not $Output) { $Output = Join-Path $backend "target\analysis-eval\report-$Provider-$MaxPromptChars.json" }
 
 if ($Provider -eq 'deepseek' -and -not $env:DEEPSEEK_API_KEY) {

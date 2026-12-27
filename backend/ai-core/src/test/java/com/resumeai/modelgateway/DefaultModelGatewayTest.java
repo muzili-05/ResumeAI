@@ -1,5 +1,6 @@
 package com.resumeai.modelgateway;
 
+import com.resumeai.modelgateway.agy.AgyClient;
 import com.resumeai.modelgateway.deepseek.DeepSeekClient;
 import com.resumeai.modelgateway.deepseek.DeepSeekChatResult;
 import org.junit.jupiter.api.Test;
@@ -120,6 +121,7 @@ class DefaultModelGatewayTest {
     private DefaultModelGateway newGateway(DeepSeekClient deepSeekClient, ModelGatewayProperties properties) {
         return new DefaultModelGateway(
                 deepSeekClient,
+                mock(AgyClient.class),
                 properties,
                 Clock.fixed(Instant.parse("2026-07-30T00:00:00Z"), ZoneOffset.UTC)
         );
@@ -142,7 +144,7 @@ class DefaultModelGatewayTest {
         ModelGatewayProperties properties = defaultProperties();
         properties.setProvider("deepseek");
         var registry = new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
-        DefaultModelGateway gateway = new DefaultModelGateway(deepSeekClient, properties,
+        DefaultModelGateway gateway = new DefaultModelGateway(deepSeekClient, mock(AgyClient.class), properties,
                 Clock.fixed(Instant.parse("2026-07-30T00:00:00Z"), ZoneOffset.UTC),
                 new com.resumeai.observability.ResumeAiMetrics(registry));
 

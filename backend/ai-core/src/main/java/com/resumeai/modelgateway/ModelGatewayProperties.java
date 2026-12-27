@@ -21,7 +21,7 @@ public class ModelGatewayProperties {
     private boolean enabled = true;
 
     /**
-     * Provider 名称。当前可用值：deepseek、local-demo。
+     * Provider 名称。当前可用值：deepseek、local-demo、agy（仅本地）。
      */
     @NotBlank
     private String provider = "deepseek";
