@@ -95,6 +95,7 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
         return path.startsWith("/api/analysis/")
                 || path.startsWith("/api/interviews/sessions")
                 || path.startsWith("/api/ai-jobs/")
+                || "/api/knowledge".equals(path)
                 || (path.startsWith("/api/resumes/")
                 && (path.endsWith("/analysis") || path.endsWith("/optimize")));
     }

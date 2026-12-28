@@ -48,7 +48,7 @@ class ResumeAnalysisServiceImplTest {
         assertThat(service.optimize(42L, "Java Redis", "alice"))
                 .isEqualTo(cached);
 
-        verify(aiGateway, never()).optimize(any());
+        verify(aiGateway, never()).optimize(any(), any());
     }
 
     @Test
@@ -58,7 +58,7 @@ class ResumeAnalysisServiceImplTest {
         when(resumeService.findById(42L, "alice")).thenReturn(Optional.of(resume));
         when(cacheService.getOptimization("alice", 42L, resume.updatedAt(), "Java Redis"))
                 .thenReturn(Optional.empty());
-        when(aiGateway.optimize(any())).thenReturn(result);
+        when(aiGateway.optimize(any(), any())).thenReturn(result);
 
         assertThat(service.optimize(42L, "Java Redis", "alice"))
                 .isEqualTo(result);
@@ -75,7 +75,7 @@ class ResumeAnalysisServiceImplTest {
         when(resumeService.findById(42L, "alice")).thenReturn(Optional.of(resume));
         when(cacheService.getOptimization("alice", 42L, resume.updatedAt(), "Java Redis"))
                 .thenReturn(Optional.empty());
-        when(aiGateway.optimize(any())).thenReturn(result);
+        when(aiGateway.optimize(any(), any())).thenReturn(result);
 
         assertThat(service.optimize(42L, "Java Redis", "alice")).isEqualTo(result);
 
@@ -94,7 +94,7 @@ class ResumeAnalysisServiceImplTest {
         when(resumeService.findById(42L, "alice")).thenReturn(Optional.of(resume));
         when(cacheService.getOptimization("alice", 42L, resume.updatedAt(), "Java Redis"))
                 .thenReturn(Optional.empty());
-        when(aiGateway.optimize(any()))
+        when(aiGateway.optimize(any(), any()))
                 .thenThrow(new BusinessException(ErrorCode.UPSTREAM_SERVICE_ERROR, "AI 服务暂时不可用"));
 
         assertThatThrownBy(() -> service.optimize(42L, "Java Redis", "alice"))

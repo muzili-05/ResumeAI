@@ -2,6 +2,8 @@ package com.resumeai.outbox.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.resumeai.knowledge.config.KnowledgeRabbitConfig;
+import com.resumeai.knowledge.messaging.KnowledgeSyncMessage;
 import com.resumeai.outbox.config.OutboxProperties;
 import com.resumeai.outbox.entity.OutboxEventEntity;
 import com.resumeai.outbox.mapper.OutboxEventMapper;
@@ -123,6 +125,15 @@ public class    OutboxPublisher {
                     rabbitProperties.getExchange(),
                     rabbitProperties.getRoutingKey(),
                     payload,
+                    "1.0.0",
+                    rabbitProperties.getPublisherConfirmTimeoutMs()
+            );
+        }
+        if (OutboxEventType.KNOWLEDGE_SYNC_REQUESTED.name().equals(event.getEventType())) {
+            return new OutboundMessage(
+                    KnowledgeRabbitConfig.EXCHANGE,
+                    KnowledgeRabbitConfig.ROUTING_KEY,
+                    objectMapper.readValue(event.getPayloadJson(), KnowledgeSyncMessage.class),
                     "1.0.0",
                     rabbitProperties.getPublisherConfirmTimeoutMs()
             );

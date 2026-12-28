@@ -47,6 +47,11 @@ DELETE o FROM outbox_events o JOIN resumes r ON o.aggregate_type = 'RESUME' AND 
 SELECT CONCAT('outbox_events=', ROW_COUNT());
 DELETE FROM resumes WHERE owner_username IN ($inList);
 SELECT CONCAT('resumes=', ROW_COUNT());
+DELETE FROM job_applications WHERE owner_username IN ($inList);
+SELECT CONCAT('job_applications=', ROW_COUNT());
+DELETE o FROM outbox_events o JOIN knowledge_documents d ON o.aggregate_type = 'KNOWLEDGE_DOCUMENT' AND o.aggregate_id = d.id WHERE d.owner_username IN ($inList);
+DELETE FROM knowledge_documents WHERE owner_username IN ($inList);
+SELECT CONCAT('knowledge_documents=', ROW_COUNT());
 DELETE FROM users WHERE username IN ($inList);
 SELECT CONCAT('users=', ROW_COUNT());
 COMMIT;

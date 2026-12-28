@@ -1,5 +1,6 @@
 package com.resumeai.outbox.service;
 
+import com.resumeai.knowledge.service.KnowledgeSyncProcessor;
 import com.resumeai.outbox.entity.OutboxEventEntity;
 import com.resumeai.outbox.model.OutboxEventType;
 import com.resumeai.resume.cache.ResumeCacheInvalidator;
@@ -15,7 +16,8 @@ import static org.mockito.Mockito.*;
 class OutboxTerminalFailureHandlerTest {
     private final ResumeMapper mapper = mock(ResumeMapper.class);
     private final ResumeCacheInvalidator invalidator = mock(ResumeCacheInvalidator.class);
-    private final OutboxTerminalFailureHandler handler = new OutboxTerminalFailureHandler(mapper, invalidator);
+    private final OutboxTerminalFailureHandler handler = new OutboxTerminalFailureHandler(
+            mapper, invalidator, mock(KnowledgeSyncProcessor.class));
 
     @Test
     void shouldInvalidateOwnersCacheAfterUpdatingProcessingResume() {

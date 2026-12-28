@@ -13,6 +13,7 @@ import com.resumeai.aiclient.CareerAiGateway;
 import com.resumeai.common.api.ApiResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -53,8 +54,8 @@ public class AnalysisController {
      * @return 匹配分数、匹配技能、缺失技能及修改建议
      */
     @PostMapping("/resume/optimize")
-    public ApiResponse<ResumeOptimization> optimize(@Valid @RequestBody ResumeOptimizeRequest request) {
-        return ApiResponse.ok(aiGateway.optimize(request));
+    public ApiResponse<ResumeOptimization> optimize(@Valid @RequestBody ResumeOptimizeRequest request, Authentication authentication) {
+        return ApiResponse.ok(aiGateway.optimize(request, authentication.getName()));
     }
 
     /**
@@ -64,8 +65,8 @@ public class AnalysisController {
      * @return 下一道问题、考察方向和出题原因
      */
     @PostMapping("/interview/question")
-    public ApiResponse<InterviewQuestion> question(@Valid @RequestBody InterviewQuestionRequest request) {
-        return ApiResponse.ok(aiGateway.question(request));
+    public ApiResponse<InterviewQuestion> question(@Valid @RequestBody InterviewQuestionRequest request, Authentication authentication) {
+        return ApiResponse.ok(aiGateway.question(request, authentication.getName()));
     }
 
     /**
@@ -75,8 +76,8 @@ public class AnalysisController {
      * @return 回答分数、反馈、优点和可改进项
      */
     @PostMapping("/interview/evaluate")
-    public ApiResponse<InterviewEvaluation> evaluate(@Valid @RequestBody InterviewEvaluationRequest request) {
-        return ApiResponse.ok(aiGateway.evaluate(request));
+    public ApiResponse<InterviewEvaluation> evaluate(@Valid @RequestBody InterviewEvaluationRequest request, Authentication authentication) {
+        return ApiResponse.ok(aiGateway.evaluate(request, authentication.getName()));
     }
 
     /**
@@ -88,8 +89,8 @@ public class AnalysisController {
      * @return 兼容旧版页面的评分结果
      */
     @PostMapping("/score")
-    public ApiResponse<LegacyScoreResult> score(@Valid @RequestBody ResumeOptimizeRequest request) {
-        ResumeOptimization result = aiGateway.optimize(request);
+    public ApiResponse<LegacyScoreResult> score(@Valid @RequestBody ResumeOptimizeRequest request, Authentication authentication) {
+        ResumeOptimization result = aiGateway.optimize(request, authentication.getName());
         return ApiResponse.ok(new LegacyScoreResult(
                 result.score(),
                 result.matchedSkills(),

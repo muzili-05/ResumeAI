@@ -36,7 +36,8 @@ public class RagProperties {
     @Min(1) private int connectTimeoutMs = 1000;
     @Min(1) private int readTimeoutMs = 5000;
     @Min(1) private int embeddingTimeoutMs = 30000;
-    @Min(1) private int ingestBatchSize = 32;
+    // CPU 上一个长片段要 2~3 秒，一批必须能在 embeddingTimeoutMs 内算完。
+    @Min(1) private int ingestBatchSize = 4;
     private boolean ingestOnStartup = false;
 
     public boolean isEnabled() { return enabled; }

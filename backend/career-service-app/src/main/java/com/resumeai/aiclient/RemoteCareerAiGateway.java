@@ -2,6 +2,8 @@ package com.resumeai.aiclient;
 
 import com.resumeai.aicontract.AiContract;
 import com.resumeai.aicontract.AiModels;
+import com.resumeai.aicontract.KnowledgeDeleteRequest;
+import com.resumeai.aicontract.KnowledgeIndexRequest;
 import com.resumeai.aicontract.RagSearchRequest;
 import com.resumeai.aicontract.RagSearchResult;
 import com.resumeai.common.api.ApiResponse;
@@ -35,6 +37,7 @@ import java.util.concurrent.TimeUnit;
 public class RemoteCareerAiGateway implements CareerAiGateway {
     private final RestClient client;
     private final RestClient searchClient;
+    private final RestClient knowledgeClient;
     private final AiRuntimeProperties properties;
     private final Semaphore permits;
     private final ResumeAiMetrics metrics;
@@ -44,18 +47,20 @@ public class RemoteCareerAiGateway implements CareerAiGateway {
         this(properties,
                 restClient(properties, properties.getRequestTimeoutMs()),
                 restClient(properties, properties.getSearchTimeoutMs()),
+                restClient(properties, properties.getKnowledgeTimeoutMs()),
                 metrics.getIfAvailable());
     }
 
     RemoteCareerAiGateway(AiRuntimeProperties properties, RestClient client) {
-        this(properties, client, client, null);
+        this(properties, client, client, client, null);
     }
 
     RemoteCareerAiGateway(AiRuntimeProperties properties, RestClient client, RestClient searchClient,
-                          ResumeAiMetrics metrics) {
+                          RestClient knowledgeClient, ResumeAiMetrics metrics) {
         this.properties = properties;
         this.client = client;
         this.searchClient = searchClient;
+        this.knowledgeClient = knowledgeClient;
         this.metrics = metrics;
         this.permits = new Semaphore(properties.getMaxConcurrentCalls());
         if (metrics != null) {
@@ -71,28 +76,40 @@ public class RemoteCareerAiGateway implements CareerAiGateway {
     }
 
     public AiModels.ResumeProfile parse(AiModels.ResumeParseRequest request) {
-        return generate(AiContract.RESUME_PARSE_PATH, request, new ParameterizedTypeReference<ApiResponse<AiModels.ResumeProfile>>() {});
+        return generate(AiContract.RESUME_PARSE_PATH, request, null, new ParameterizedTypeReference<ApiResponse<AiModels.ResumeProfile>>() {});
     }
-    public AiModels.ResumeOptimization optimize(AiModels.ResumeOptimizeRequest request) {
-        return generate(AiContract.RESUME_OPTIMIZE_PATH, request, new ParameterizedTypeReference<ApiResponse<AiModels.ResumeOptimization>>() {});
+    public AiModels.ResumeOptimization optimize(AiModels.ResumeOptimizeRequest request, String username) {
+        return generate(AiContract.RESUME_OPTIMIZE_PATH, request, username, new ParameterizedTypeReference<ApiResponse<AiModels.ResumeOptimization>>() {});
     }
-    public AiModels.InterviewQuestion question(AiModels.InterviewQuestionRequest request) {
-        return generate(AiContract.INTERVIEW_QUESTION_PATH, request, new ParameterizedTypeReference<ApiResponse<AiModels.InterviewQuestion>>() {});
+    public AiModels.InterviewQuestion question(AiModels.InterviewQuestionRequest request, String username) {
+        return generate(AiContract.INTERVIEW_QUESTION_PATH, request, username, new ParameterizedTypeReference<ApiResponse<AiModels.InterviewQuestion>>() {});
     }
-    public AiModels.InterviewEvaluation evaluate(AiModels.InterviewEvaluationRequest request) {
-        return generate(AiContract.INTERVIEW_EVALUATE_PATH, request, new ParameterizedTypeReference<ApiResponse<AiModels.InterviewEvaluation>>() {});
+    public AiModels.InterviewEvaluation evaluate(AiModels.InterviewEvaluationRequest request, String username) {
+        return generate(AiContract.INTERVIEW_EVALUATE_PATH, request, username, new ParameterizedTypeReference<ApiResponse<AiModels.InterviewEvaluation>>() {});
     }
-    public List<RagSearchResult> search(String query, Integer topK) {
-        return post(AiContract.RAG_SEARCH_PATH, new RagSearchRequest(query, topK),
+    public List<RagSearchResult> search(String query, Integer topK, String username) {
+        return post(AiContract.RAG_SEARCH_PATH, new RagSearchRequest(query, topK), username,
                 new ParameterizedTypeReference<ApiResponse<List<RagSearchResult>>>() {},
                 searchClient, properties.getSearchTimeoutMs());
     }
 
-    private <T> T generate(String endpoint, Object request, ParameterizedTypeReference<ApiResponse<T>> type) {
-        return post(endpoint, request, type, client, properties.getRequestTimeoutMs());
+    public int indexKnowledge(KnowledgeIndexRequest request) {
+        return post(AiContract.KNOWLEDGE_INDEX_PATH, request, null,
+                new ParameterizedTypeReference<ApiResponse<Integer>>() {},
+                knowledgeClient, properties.getKnowledgeTimeoutMs());
+    }
+    public void deleteKnowledge(Long documentId) {
+        post(AiContract.KNOWLEDGE_DELETE_PATH, new KnowledgeDeleteRequest(documentId), null,
+                new ParameterizedTypeReference<ApiResponse<Boolean>>() {},
+                knowledgeClient, properties.getKnowledgeTimeoutMs());
     }
 
-    private <T> T post(String endpoint, Object request, ParameterizedTypeReference<ApiResponse<T>> type,
+    private <T> T generate(String endpoint, Object request, String knowledgeOwner, ParameterizedTypeReference<ApiResponse<T>> type) {
+        return post(endpoint, request, knowledgeOwner, type, client, properties.getRequestTimeoutMs());
+    }
+
+    private <T> T post(String endpoint, Object request, String knowledgeOwner,
+                       ParameterizedTypeReference<ApiResponse<T>> type,
                        RestClient target, int timeoutMs) {
         String path = AiContract.BASE_PATH + endpoint;
         // 沿用当前 HTTP 请求或消息消费的请求标识，AI 服务日志才能与业务日志关联。
@@ -111,6 +128,9 @@ public class RemoteCareerAiGateway implements CareerAiGateway {
                     .header(AiContract.TOKEN_HEADER, properties.getInternalToken())
                     .header(AiContract.REQUEST_ID_HEADER, requestId)
                     .header(AiContract.DEADLINE_HEADER, Long.toString(deadline))
+                    .headers(headers -> {
+                        if (knowledgeOwner != null) headers.set(AiContract.KNOWLEDGE_OWNER_HEADER, knowledgeOwner);
+                    })
                     .body(request).retrieve().body(type);
             if (response == null || !response.success() || response.data() == null) {
                 throw new BusinessException(ErrorCode.UPSTREAM_SERVICE_ERROR,

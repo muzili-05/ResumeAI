@@ -24,6 +24,8 @@ public class AiRuntimeProperties {
     @Min(1000) private int requestTimeoutMs = 55000;
     /** 知识检索只做向量查询，单独使用更短的读取超时。 */
     @Min(100) private int searchTimeoutMs = 5000;
+    /** 文档入库要逐批向量化，单独使用更长的读取超时。 */
+    @Min(1000) private int knowledgeTimeoutMs = 600000;
     /** 业务服务同时调用 AI 服务的上限；AI 变慢时最多占用这么多业务线程。 */
     @Min(1) private int maxConcurrentCalls = 16;
     /** 等待调用名额的最长时间，超时即返回 AI_SERVICE_BUSY。 */

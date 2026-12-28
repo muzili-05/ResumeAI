@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.resumeai.common.api.ErrorCode;
 import com.resumeai.common.exception.BusinessException;
 import com.resumeai.common.logging.RequestIdContext;
+import com.resumeai.knowledge.messaging.KnowledgeSyncMessage;
 import com.resumeai.outbox.entity.OutboxEventEntity;
 import com.resumeai.outbox.mapper.OutboxEventMapper;
 import com.resumeai.outbox.model.OutboxEventType;
@@ -28,20 +29,32 @@ public class OutboxServiceImpl implements OutboxService {
 
     @Override
     public void enqueueResumeParsing(Long resumeId) {
+        enqueue("RESUME", resumeId, OutboxEventType.RESUME_PARSE_REQUESTED,
+                new ResumeParsingMessage(resumeId, RequestIdContext.current().orElse(null)));
+    }
+
+    @Override
+    public void enqueueKnowledgeSync(Long documentId) {
+        enqueue("KNOWLEDGE_DOCUMENT", documentId, OutboxEventType.KNOWLEDGE_SYNC_REQUESTED,
+                new KnowledgeSyncMessage(documentId, RequestIdContext.current().orElse(null)));
+    }
+
+    /** 写入一条待发送事件，和业务数据在同一个事务里提交。 */
+    private void enqueue(String aggregateType, Long aggregateId, OutboxEventType eventType, Object payload) {
         LocalDateTime now = LocalDateTime.now();
         OutboxEventEntity entity = new OutboxEventEntity();
         entity.setEventId(UUID.randomUUID().toString());
-        entity.setAggregateType("RESUME");
-        entity.setAggregateId(resumeId);
-        entity.setEventType(OutboxEventType.RESUME_PARSE_REQUESTED.name());
-        entity.setPayloadJson(toJson(new ResumeParsingMessage(resumeId, RequestIdContext.current().orElse(null))));
+        entity.setAggregateType(aggregateType);
+        entity.setAggregateId(aggregateId);
+        entity.setEventType(eventType.name());
+        entity.setPayloadJson(toJson(payload));
         entity.setStatus(OutboxStatus.PENDING.name());
         entity.setAttemptCount(0);
         entity.setNextAttemptTime(now);
         entity.setCreateTime(now);
         entity.setUpdateTime(now);
         if (mapper.insert(entity) != 1) {
-            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "创建简历解析事件失败");
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "创建异步事件失败");
         }
     }
 

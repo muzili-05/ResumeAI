@@ -10,6 +10,8 @@ param(
     [switch]$WithWorker,
     # 用本机 agy 命令行（Hydrogen 低档）代替本地演示模型。
     [switch]$UseAgy,
+    # 打开知识库检索；需要本地 Qdrant 和 Ollama 已启动。
+    [switch]$UseRag,
     [switch]$SkipBuild
 )
 
@@ -135,7 +137,7 @@ try {
         # Redis 里的分析结果缓存不区分模型，换一个版本号隔开。
         $env:RESUME_CACHE_SCHEMAVERSION = 'agy'
     }
-    $env:RAG_ENABLED = 'false'
+    $env:RAG_ENABLED = if ($UseRag) { 'true' } else { 'false' }
     $env:SERVER_PORT = [string]$AiPort
     # JDK 17 在中文 Windows 上默认按 GBK 写日志，重定向到文件后用 UTF-8 打开会乱码，所以三个进程都显式指定 UTF-8。
     $aiProcess = Start-Process java -ArgumentList '-Dfile.encoding=UTF-8', '-jar', $aiJar -WorkingDirectory $backend `

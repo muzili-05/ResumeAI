@@ -25,17 +25,18 @@ public class RagContextBuilder {
         this.properties = properties;
     }
 
+    /** 只用公共资料，长度取默认上限。 */
     public String build(String query) {
-        return build(query, properties.getMaxContextChars());
+        return build(query, properties.getMaxContextChars(), null);
     }
 
-    /** 调用方可按模型总预算进一步压缩知识预算；不足以放下完整标识时直接返回空。 */
-    public String build(String query, int maxChars) {
+    /** 用公共资料和 owner 本人的资料；调用方可按模型总预算压缩长度，放不下完整标识时返回空。 */
+    public String build(String query, int maxChars, String owner) {
         int budget = Math.min(maxChars, properties.getMaxContextChars());
         if (query == null || query.isBlank() || budget <= PREFIX.length() + SUFFIX.length()) return "";
         List<RagSearchResult> hits;
         try {
-            hits = ragService.search(query, Math.min(properties.getTopK(), properties.getMaxSearchK()));
+            hits = ragService.search(query, Math.min(properties.getTopK(), properties.getMaxSearchK()), owner);
         } catch (RuntimeException exception) {
             log.warn("RAG 上下文构建失败：event=rag_context_unavailable reason={}", exception.getClass().getSimpleName());
             return "";

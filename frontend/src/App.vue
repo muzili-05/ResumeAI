@@ -4,6 +4,8 @@ import {
   DataAnalysis,
   Document,
   HomeFilled,
+  Collection,
+  Promotion,
   Setting,
   User,
 } from '@element-plus/icons-vue'
@@ -68,6 +70,12 @@ onBeforeUnmount(() => {
         >
         <RouterLink :to="{ name: ROUTE_NAMES.INTERVIEW_RECORDS }"
           ><el-icon><DataAnalysis /></el-icon><span>面试记录</span></RouterLink
+        >
+        <RouterLink :to="{ name: ROUTE_NAMES.KNOWLEDGE }"
+          ><el-icon><Collection /></el-icon><span>知识库</span></RouterLink
+        >
+        <RouterLink :to="{ name: ROUTE_NAMES.JOB_APPLICATIONS }"
+          ><el-icon><Promotion /></el-icon><span>投递记录</span></RouterLink
         >
       </nav>
       <RouterLink :to="{ name: ROUTE_NAMES.PROFILE }" class="app-sidebar__profile"

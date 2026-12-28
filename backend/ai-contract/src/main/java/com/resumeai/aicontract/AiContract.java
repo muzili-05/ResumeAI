@@ -15,10 +15,14 @@ public final class AiContract {
     public static final String INTERVIEW_QUESTION_PATH = "/interview/question";
     public static final String INTERVIEW_EVALUATE_PATH = "/interview/evaluate";
     public static final String RAG_SEARCH_PATH = "/rag/search";
+    public static final String KNOWLEDGE_INDEX_PATH = "/knowledge/index";
+    public static final String KNOWLEDGE_DELETE_PATH = "/knowledge/delete";
 
     public static final String TOKEN_HEADER = "X-Internal-Service-Token";
     public static final String REQUEST_ID_HEADER = "X-Request-Id";
     public static final String DEADLINE_HEADER = "X-Request-Deadline-Epoch-Ms";
+    /** 检索时可以看到谁的个人资料；只由业务服务按登录身份填写，不能放进前端可传的请求体。 */
+    public static final String KNOWLEDGE_OWNER_HEADER = "X-Knowledge-Owner";
 
     private AiContract() {
     }

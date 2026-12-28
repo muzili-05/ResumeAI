@@ -68,7 +68,7 @@ public class QdrantRagService implements RagService {
     }
 
     @Override
-    public List<RagSearchResult> search(String query, Integer topK) {
+    public List<RagSearchResult> search(String query, Integer topK, String owner) {
         long startedAt = System.currentTimeMillis();
         if (!properties.isEnabled() || query == null || query.isBlank()) {
             recordSearch("disabled_or_empty", startedAt);
@@ -89,6 +89,7 @@ public class QdrantRagService implements RagService {
                             "vector", vector,
                             "limit", candidateLimit,
                             "with_payload", true,
+                            "filter", visibleTo(owner),
                             "score_threshold", properties.getMinScore()))
                     .toList();
             JsonNode response = qdrantClient.post()
@@ -115,6 +116,13 @@ public class QdrantRagService implements RagService {
         }
     }
 
+    /** 公共资料没有 owner 字段；其他人的资料必须在向量库里就过滤掉，取回来再筛会挤占名额。 */
+    private Map<String, Object> visibleTo(String owner) {
+        Map<String, Object> isPublic = Map.of("is_empty", Map.of("key", "owner"));
+        if (owner == null) return Map.of("must", List.of(isPublic));
+        return Map.of("should", List.of(isPublic, Map.of("key", "owner", "match", Map.of("value", owner))));
+    }
+
     /** 解析一段查询的命中：跳过分数异常、低于阈值或正文为空的点，按来源和正文去重，最多保留 limit 条。 */
     private List<RagSearchResult> acceptedResults(JsonNode items, int limit) {
         if (!items.isArray()) {
@@ -128,11 +136,12 @@ public class QdrantRagService implements RagService {
             String content = payload.path("content").asText("");
             String source = payload.path("source").asText("");
             String section = payload.path("section").asText("");
+            String title = payload.path("title").asText(source);
             if (content.isBlank() || !Double.isFinite(score) || score < properties.getMinScore()) {
                 continue;
             }
             uniqueResults.putIfAbsent(source + "\n" + content,
-                    new RagSearchResult(item.path("id").asText(), score, content, source, section));
+                    new RagSearchResult(item.path("id").asText(), score, content, title, section));
             if (uniqueResults.size() >= limit) break;
         }
         return List.copyOf(uniqueResults.values());
@@ -169,17 +178,22 @@ public class QdrantRagService implements RagService {
                     String documentVersion = version(document);
                     String pointKey = document.source() + "\n" + documentVersion + "\n"
                             + document.chunkIndex() + "\n" + document.content();
+                    Map<String, Object> payload = new LinkedHashMap<>(Map.of(
+                            "managed_by", MANAGED_BY,
+                            "source", document.source(),
+                            "content", document.content(),
+                            "section", document.section() == null ? "" : document.section(),
+                            "chunk_index", document.chunkIndex(),
+                            "document_version", documentVersion
+                    ));
+                    if (document.owner() != null) {
+                        payload.put("owner", document.owner());
+                        payload.put("title", document.title());
+                    }
                     points.add(Map.of(
                             "id", UUID.nameUUIDFromBytes(pointKey.getBytes(StandardCharsets.UTF_8)).toString(),
                             "vector", vectors.get(index),
-                            "payload", Map.of(
-                                    "managed_by", MANAGED_BY,
-                                    "source", document.source(),
-                                    "content", document.content(),
-                                    "section", document.section() == null ? "" : document.section(),
-                                    "chunk_index", document.chunkIndex(),
-                                    "document_version", documentVersion
-                            )
+                            "payload", payload
                     ));
                 }
                 JsonNode response = qdrantClient.put()
@@ -254,12 +268,31 @@ public class QdrantRagService implements RagService {
 
     private void deleteStaleVersions(RagDocument document) {
         if (version(document).isBlank()) return;
-        Map<String, Object> filter = Map.of(
-                "must", List.of(
-                        Map.of("key", "managed_by", "match", Map.of("value", MANAGED_BY)),
-                        Map.of("key", "source", "match", Map.of("value", document.source()))),
+        deletePoints(Map.of(
+                "must", sourceConditions(document.source()),
                 "must_not", List.of(Map.of("key", "document_version", "match", Map.of("value", version(document))))
-        );
+        ));
+    }
+
+    /** 与导入互斥：调用方超时后导入可能还在写，等它写完再删才不会留下残余片段。 */
+    @Override
+    public synchronized void deleteSource(String source) {
+        try {
+            deletePoints(Map.of("must", sourceConditions(source)));
+        } catch (HttpClientErrorException.NotFound missing) {
+            log.info("向量集合尚未创建，无需删除：event=rag_delete_skipped source={}", source);
+        }
+    }
+
+    /** 只匹配本应用写入的指定来源。 */
+    private List<Map<String, Object>> sourceConditions(String source) {
+        return List.of(
+                Map.of("key", "managed_by", "match", Map.of("value", MANAGED_BY)),
+                Map.of("key", "source", "match", Map.of("value", source)));
+    }
+
+    /** 按条件删除片段，并确认已经生效。 */
+    private void deletePoints(Map<String, Object> filter) {
         JsonNode response = qdrantClient.post()
                 .uri("/collections/{collection}/points/delete?wait=true", properties.getCollection())
                 .contentType(MediaType.APPLICATION_JSON)

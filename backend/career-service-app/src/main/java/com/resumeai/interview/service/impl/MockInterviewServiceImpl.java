@@ -94,7 +94,7 @@ public class MockInterviewServiceImpl implements MockInterviewService {
                 resume.extractedText(),
                 jobDescription,
                 List.of()
-        ));
+        ), username);
 
         InterviewSessionEntity session = new InterviewSessionEntity();
         session.setOwnerUsername(username);
@@ -139,7 +139,7 @@ public class MockInterviewServiceImpl implements MockInterviewService {
                 sessionSnapshot.getCurrentQuestion(),
                 normalizedAnswer,
                 history
-        ));
+        ), username);
 
         InterviewTurnEntity pendingTurn = createTurn(
                 sessionId,
@@ -160,7 +160,7 @@ public class MockInterviewServiceImpl implements MockInterviewService {
                     resume.extractedText(),
                     sessionSnapshot.getJobDescription(),
                     nextHistory
-            ));
+            ), username);
             nextQuestion = questionResponse.question();
         }
 

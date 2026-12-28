@@ -86,7 +86,8 @@ rag:
   connect-timeout-ms: ${RAG_CONNECT_TIMEOUT_MS:1000}
   read-timeout-ms: ${RAG_READ_TIMEOUT_MS:5000}
   embedding-timeout-ms: ${RAG_EMBEDDING_TIMEOUT_MS:30000}
-  ingest-batch-size: ${RAG_INGEST_BATCH_SIZE:32}
+  # CPU 上一个长片段要 2~3 秒，一批必须能在 embedding-timeout-ms 内算完。
+  ingest-batch-size: ${RAG_INGEST_BATCH_SIZE:4}
   ingest-on-startup: ${RAG_INGEST_ON_STARTUP:false}
 
 # 每行日志带上请求标识（MDC requestId），用于跨 API、Worker、AI 服务检索同一请求。

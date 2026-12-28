@@ -14,6 +14,8 @@ export const ROUTE_NAMES = {
   RESUME_OPTIMIZE: 'resume-optimize',
   MOCK_INTERVIEWS: 'mock-interviews',
   INTERVIEW_RECORDS: 'interview-records',
+  JOB_APPLICATIONS: 'job-applications',
+  KNOWLEDGE: 'knowledge',
   PROFILE: 'profile',
   SETTINGS: 'settings',
   NOT_FOUND: 'not-found',
@@ -61,6 +63,18 @@ const routes = [
     name: ROUTE_NAMES.INTERVIEW_RECORDS,
     component: () => import('../views/InterviewRecordsView.vue'),
     meta: { requiresAuth: true, title: '面试记录' },
+  },
+  {
+    path: '/knowledge',
+    name: ROUTE_NAMES.KNOWLEDGE,
+    component: () => import('../views/KnowledgeView.vue'),
+    meta: { requiresAuth: true, title: '知识库' },
+  },
+  {
+    path: '/job-applications',
+    name: ROUTE_NAMES.JOB_APPLICATIONS,
+    component: () => import('../views/JobApplicationsView.vue'),
+    meta: { requiresAuth: true, title: '投递记录' },
   },
   {
     path: '/profile',

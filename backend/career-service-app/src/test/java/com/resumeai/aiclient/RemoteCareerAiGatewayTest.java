@@ -92,7 +92,7 @@ class RemoteCareerAiGatewayTest {
         var slowServer = MockRestServiceServer.bindTo(builder).build();
         var registry = new SimpleMeterRegistry();
         var metrics = new ResumeAiMetrics(registry);
-        var limited = new RemoteCareerAiGateway(properties, builder.build(), builder.build(), metrics);
+        var limited = new RemoteCareerAiGateway(properties, builder.build(), builder.build(), builder.build(), metrics);
         var entered = new CountDownLatch(1);
         var release = new CountDownLatch(1);
         slowServer.expect(once(), requestTo("http://career-ai/internal/v1/resume/parse"))
@@ -136,13 +136,13 @@ class RemoteCareerAiGatewayTest {
         var searchBuilder = RestClient.builder().baseUrl(properties.getBaseUrl());
         var generationServer = MockRestServiceServer.bindTo(generationBuilder).build();
         var searchServer = MockRestServiceServer.bindTo(searchBuilder).build();
-        var split = new RemoteCareerAiGateway(properties, generationBuilder.build(), searchBuilder.build(), null);
+        var split = new RemoteCareerAiGateway(properties, generationBuilder.build(), searchBuilder.build(), searchBuilder.build(), null);
         searchServer.expect(once(), requestTo("http://career-ai/internal/v1/rag/search"))
                 .andRespond(withSuccess("""
                         {"success":true,"code":"SUCCESS","message":"ok","data":[]}
                         """, MediaType.APPLICATION_JSON));
 
-        assertThat(split.search("Redis", 3)).isEmpty();
+        assertThat(split.search("Redis", 3, "alice")).isEmpty();
 
         searchServer.verify();
         generationServer.verify();

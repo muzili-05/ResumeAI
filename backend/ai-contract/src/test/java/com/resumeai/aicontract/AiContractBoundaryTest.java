@@ -33,6 +33,7 @@ class AiContractBoundaryTest {
         try (Stream<Path> files = Files.list(CONTRACT_SOURCES)) {
             assertThat(files.map(file -> file.getFileName().toString()))
                     .containsExactlyInAnyOrder("AiContract.java", "AiModels.java",
+                            "KnowledgeDeleteRequest.java", "KnowledgeIndexRequest.java",
                             "RagSearchRequest.java", "RagSearchResult.java");
         }
     }

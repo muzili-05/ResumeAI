@@ -150,7 +150,7 @@ public class AiCareerServiceImpl implements AiCareerService {
      * @return 标准化的简历优化结果
      */
     @Override
-    public ResumeOptimization optimizeResume(String resumeText, String jobDescription) {
+    public ResumeOptimization optimizeResume(String resumeText, String jobDescription, String knowledgeOwner) {
         String system = """
                 你是技术栈匹配与证据分析专家。只返回 JSON，不要 Markdown。顶层字段为 score、matchedSkills、missingSkills、optimizedSummary、rewrittenHighlights、suggestions、source、requirementAnalyses、evidence，source 固定为 DEEPSEEK。
                 requirementAnalyses 中每项字段为 requirementId、requirementText、priority(MUST/IMPORTANT/BONUS)、status(MATCHED/PARTIAL/UNKNOWN)、declaredLevel、reason、criteria。
@@ -167,7 +167,7 @@ public class AiCareerServiceImpl implements AiCareerService {
                 + untrusted("resume_optimize", UntrustedInput.JOB_DESCRIPTION, limit(jobDescription, inputBudget / 3)) + "\n"
                 + untrusted("resume_optimize", UntrustedInput.RESUME, limit(resumeText, inputBudget - inputBudget / 3));
         // 逐条要求拆子要求并附证据，输出很长；2400 时多数响应在 JSON 中间被截断而整条降级。温度 0：同一份简历多次分析的分数要一致
-        return ask("resume_optimize", system + UntrustedInput.POLICY + RagContextBuilder.KNOWLEDGE_POLICY, withKnowledge(user, jobDescription), 8_000, 0, ResumeOptimization.class,
+        return ask("resume_optimize", system + UntrustedInput.POLICY + RagContextBuilder.KNOWLEDGE_POLICY, withKnowledge(user, jobDescription, knowledgeOwner), 8_000, 0, ResumeOptimization.class,
                 value -> normalizeOptimization(value, resumeText, jobDescription),
                 () -> fallbackOptimization(resumeText, jobDescription));
     }
@@ -179,14 +179,14 @@ public class AiCareerServiceImpl implements AiCareerService {
      * @return 下一道面试题及考察方向
      */
     @Override
-    public InterviewQuestion nextQuestion(InterviewQuestionRequest request) {
+    public InterviewQuestion nextQuestion(InterviewQuestionRequest request, String knowledgeOwner) {
         String system = INTERVIEW_QUESTION_PROMPT + questionStage(request);
         int inputBudget = ragInputBudget();
         String user = untrusted("interview_question", UntrustedInput.HISTORY, limit(toJson(recentHistory(request.history())), inputBudget / 4)) + "\n"
                 + untrusted("interview_question", UntrustedInput.JOB_DESCRIPTION, limit(request.jobDescription(), inputBudget / 4)) + "\n"
                 + untrusted("interview_question", UntrustedInput.RESUME, limit(request.resumeText(), inputBudget / 2));
         return ask("interview_question", system + UntrustedInput.POLICY + RagContextBuilder.KNOWLEDGE_POLICY,
-                withKnowledge(user, request.jobDescription()), InterviewQuestion.class, this::normalizeQuestion,
+                withKnowledge(user, request.jobDescription(), knowledgeOwner), InterviewQuestion.class, this::normalizeQuestion,
                 () -> fallbackQuestion(request));
     }
 
@@ -214,7 +214,7 @@ public class AiCareerServiceImpl implements AiCareerService {
      * @return 回答评分和改进建议
      */
     @Override
-    public InterviewEvaluation evaluateAnswer(InterviewEvaluationRequest request) {
+    public InterviewEvaluation evaluateAnswer(InterviewEvaluationRequest request, String knowledgeOwner) {
         String system = """
                 你是严格的技术面试评分官。按准确性、相关性、技术深度、证据充分度和表达结构评分，必须拉开分数差异，禁止无依据给及格分。
                 评分档位：0-20=无效、拒答、明显无关或胡乱回答；21-40=只复述概念且基本没有有效信息；41-59=部分相关但缺少技术细节和个人行动；60-74=基本正确且能说明做法；75-89=准确深入，包含取舍、个人贡献或量化结果；90-100=全面严谨且有可验证的高质量证据。
@@ -230,7 +230,7 @@ public class AiCareerServiceImpl implements AiCareerService {
                 + untrusted("interview_evaluation", UntrustedInput.JOB_DESCRIPTION, limit(request.jobDescription(), inputBudget / 10)) + "\n"
                 + untrusted("interview_evaluation", UntrustedInput.RESUME, limit(request.resumeText(), inputBudget / 10));
         return ask("interview_evaluation", system + UntrustedInput.POLICY + RagContextBuilder.KNOWLEDGE_POLICY,
-                withKnowledge(user, request.question() + " " + request.jobDescription()), InterviewEvaluation.class,
+                withKnowledge(user, request.question() + " " + request.jobDescription(), knowledgeOwner), InterviewEvaluation.class,
                 value -> normalizeEvaluation(value, request),
                 () -> fallbackEvaluation(request));
     }
@@ -286,9 +286,10 @@ public class AiCareerServiceImpl implements AiCareerService {
         return Math.max(1, modelGatewayProperties.getMaxPromptChars() * 3 / 4 - 100);
     }
 
-    private String withKnowledge(String userPrompt, String query) {
+    /** 在提示词末尾附上公共资料和本人资料的检索结果。 */
+    private String withKnowledge(String userPrompt, String query, String knowledgeOwner) {
         int maxChars = modelGatewayProperties.getMaxPromptChars();
-        String context = ragContextBuilder == null ? "" : ragContextBuilder.build(query, maxChars / 4);
+        String context = ragContextBuilder == null ? "" : ragContextBuilder.build(query, maxChars / 4, knowledgeOwner);
         return limit(userPrompt, maxChars - context.length()) + context;
     }
 

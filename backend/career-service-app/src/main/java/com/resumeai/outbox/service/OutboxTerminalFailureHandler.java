@@ -1,5 +1,6 @@
 package com.resumeai.outbox.service;
 
+import com.resumeai.knowledge.service.KnowledgeSyncProcessor;
 import com.resumeai.outbox.entity.OutboxEventEntity;
 import com.resumeai.outbox.model.OutboxEventType;
 import com.resumeai.resume.cache.ResumeCacheInvalidator;
@@ -21,6 +22,7 @@ import java.time.LocalDateTime;
 public class OutboxTerminalFailureHandler {
     private final ResumeMapper resumeMapper;
     private final ResumeCacheInvalidator cacheInvalidator;
+    private final KnowledgeSyncProcessor knowledgeSyncProcessor;
 
     public void handle(OutboxEventEntity event) {
         if (OutboxEventType.RESUME_PARSE_REQUESTED.name().equals(
@@ -28,6 +30,9 @@ public class OutboxTerminalFailureHandler {
         )) {
             handleResume(event);
             return;
+        }
+        if (OutboxEventType.KNOWLEDGE_SYNC_REQUESTED.name().equals(event.getEventType())) {
+            knowledgeSyncProcessor.markSyncFailed(event.getAggregateId(), "任务多次发送失败");
         }
     }
 

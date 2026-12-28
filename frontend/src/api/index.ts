@@ -1,6 +1,8 @@
 export * from './auth'
 export * from './errors'
 export * from './interview'
+export * from './job-application'
+export * from './knowledge'
 export * from './resume'
 export * from './user'
 export type * from './types'

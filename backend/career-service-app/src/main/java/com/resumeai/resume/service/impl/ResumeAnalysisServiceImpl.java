@@ -55,7 +55,7 @@ public class ResumeAnalysisServiceImpl implements ResumeAnalysisService {
 
         // 网关在 AI 服务失败或返回空结果时抛出 UPSTREAM_SERVICE_ERROR。
         AiModels.ResumeOptimization result = aiGateway.optimize(
-                new AiModels.ResumeOptimizeRequest(resume.extractedText(), jd));
+                new AiModels.ResumeOptimizeRequest(resume.extractedText(), jd), username);
 
         // 模型故障时的 LOCAL_DEMO 只是临时降级结果，不应缓存 30 分钟掩盖模型恢复。
         if (!"LOCAL_DEMO".equalsIgnoreCase(result.source())) {

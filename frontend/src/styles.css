@@ -1043,6 +1043,30 @@ pre {
 .upload-limit {
   color: #64748b;
 }
+.knowledge-note {
+  margin-left: 8px;
+  color: #64748b;
+  font-size: calc(13px * var(--cp-font-scale));
+}
+.knowledge-error {
+  margin: 4px 0 0;
+  color: #b91c1c;
+  font-size: calc(13px * var(--cp-font-scale));
+  line-height: 1.5;
+}
+.job-application-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0 16px;
+  align-items: end;
+}
+.job-application-form .el-date-editor {
+  width: 100%;
+}
+.job-application-form > .el-button {
+  justify-self: start;
+  margin-bottom: 18px;
+}
 .resume-list-heading {
   display: flex;
   align-items: flex-end;

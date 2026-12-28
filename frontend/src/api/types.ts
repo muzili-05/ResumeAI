@@ -196,3 +196,32 @@ export interface StartInterviewRequest {
 export interface SubmitAnswerRequest {
   answer: string
 }
+
+export type JobApplicationStatus = 'APPLIED' | 'INTERVIEW' | 'FINISHED'
+
+export interface JobApplication {
+  id: number
+  company: string
+  jobTitle: string
+  appliedTime: string
+  status: JobApplicationStatus
+  updateTime: string
+}
+
+export interface CreateJobApplicationRequest {
+  company: string
+  jobTitle: string
+  appliedTime: string
+}
+
+export type KnowledgeStatus = 'PROCESSING' | 'READY' | 'FAILED' | 'DELETING' | 'DELETE_FAILED'
+
+export interface KnowledgeDocument {
+  id: number
+  filename: string
+  fileSize: number
+  status: KnowledgeStatus
+  chunkCount: number
+  errorMessage: string | null
+  createTime: string
+}

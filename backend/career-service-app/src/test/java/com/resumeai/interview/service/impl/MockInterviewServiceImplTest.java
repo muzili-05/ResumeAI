@@ -93,7 +93,7 @@ class MockInterviewServiceImplTest {
                         "2026-07-15T00:00:00"
                 )
         ));
-        when(aiGateway.evaluate(any())).thenReturn(
+        when(aiGateway.evaluate(any(), any())).thenReturn(
                 new AiModels.InterviewEvaluation(
                         80,
                         "回答清晰",
@@ -103,7 +103,7 @@ class MockInterviewServiceImplTest {
                         "DEEPSEEK"
                 )
         );
-        when(aiGateway.question(any())).thenReturn(
+        when(aiGateway.question(any(), any())).thenReturn(
                 new AiModels.InterviewQuestion("下一题", "项目", "继续深入", "DEEPSEEK")
         );
         when(turnMapper.insert(any(InterviewTurnEntity.class)))
@@ -114,8 +114,8 @@ class MockInterviewServiceImplTest {
                 .hasMessage("本题已提交，请刷新后继续");
 
         InOrder order = inOrder(aiGateway, transactionManager);
-        order.verify(aiGateway).evaluate(any());
-        order.verify(aiGateway).question(any());
+        order.verify(aiGateway).evaluate(any(), any());
+        order.verify(aiGateway).question(any(), any());
         order.verify(transactionManager).getTransaction(any(TransactionDefinition.class));
         ArgumentCaptor<InterviewTurnEntity> turnCaptor = ArgumentCaptor.forClass(InterviewTurnEntity.class);
         verify(turnMapper).insert(turnCaptor.capture());

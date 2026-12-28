@@ -111,6 +111,7 @@ ai:
     request-timeout-ms: ${AI_SERVICE_REQUEST_TIMEOUT_MS:55000}
     # 知识检索单独的短超时；同时调用 AI 的上限与等待名额时间，超出返回 503 AI_SERVICE_BUSY。
     search-timeout-ms: ${AI_SERVICE_SEARCH_TIMEOUT_MS:5000}
+    knowledge-timeout-ms: ${AI_SERVICE_KNOWLEDGE_TIMEOUT_MS:600000}
     max-concurrent-calls: ${AI_SERVICE_MAX_CONCURRENT_CALLS:16}
     acquire-timeout-ms: ${AI_SERVICE_ACQUIRE_TIMEOUT_MS:200}
   jobs:

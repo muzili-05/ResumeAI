@@ -5,6 +5,7 @@ import com.resumeai.aiclient.CareerAiGateway;
 import com.resumeai.common.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -29,14 +30,14 @@ class RagControllerTest {
 
     @Test
     void wrapsSearchResultsInApiResponse() throws Exception {
-        when(service.search("Redis", 3))
+        when(service.search("Redis", 3, "alice"))
                 .thenReturn(java.util.List.of(new RagSearchResult("1", 0.9, "缓存", "redis.md")));
 
-        mockMvc.perform(get("/api/rag/search").param("query", "Redis").param("topK", "3"))
+        mockMvc.perform(get("/api/rag/search").principal(new TestingAuthenticationToken("alice", null)).param("query", "Redis").param("topK", "3"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data[0].source").value("redis.md"));
 
-        verify(service).search("Redis", 3);
+        verify(service).search("Redis", 3, "alice");
     }
 }

@@ -22,7 +22,9 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
         "com.resumeai.auth.mapper",
         "com.resumeai.outbox.mapper",
         "com.resumeai.resume.mapper",
-        "com.resumeai.interview.mapper"
+        "com.resumeai.interview.mapper",
+        "com.resumeai.jobapplication.mapper",
+        "com.resumeai.knowledge.mapper"
         ,"com.resumeai.ops.dlq.mapper"
 })
 @Slf4j
