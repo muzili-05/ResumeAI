@@ -1,7 +1,8 @@
 import type { AiJobStatus, ResumeProfile, ResumeStatus } from '../api/types'
+import { dateLocale, t, type Message } from '../i18n'
 
 /** 岗位匹配没有分数时显示的状态；有分数的直接显示分数，所以“成功却没分数”就是结果无效。 */
-export const AI_JOB_STATUS_LABELS: Record<AiJobStatus, string> = {
+export const AI_JOB_STATUS_LABELS: Record<AiJobStatus, Message> = {
   PENDING: '排队中',
   RUNNING: '分析中',
   WAITING_HUMAN: '待确认',
@@ -53,18 +54,18 @@ export function statusType(status: ResumeStatus): 'success' | 'danger' | 'warnin
 }
 
 export function statusLabel(status: ResumeStatus): string {
-  const labels: Record<ResumeStatus, string> = {
+  const labels: Record<ResumeStatus, Message> = {
     PROCESSING: '解析中',
     PARSED: '已完成',
     FAILED: '失败',
   }
-  return labels[status]
+  return t(labels[status])
 }
 
 export function formatDate(value: string): string {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
-  return new Intl.DateTimeFormat('zh-CN', {
+  return new Intl.DateTimeFormat(dateLocale(), {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',

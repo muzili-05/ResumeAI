@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import { getErrorMessage, getMe, updateNickname } from '../api'
 import type { UserProfile } from '../api/types'
+import { t } from '../i18n'
 
 // 放在函数外面：右上角和个人主页拿到的是同一份资料，一处修改两处同步
 const profile = ref<UserProfile | null>(null)
@@ -9,7 +10,9 @@ const loadError = ref('')
 /** 当前登录用户的资料，右上角和个人主页共用。 */
 export function useCurrentUser() {
   // 优先显示昵称，没有昵称用用户名，资料还没拿到时显示占位文字
-  const displayName = computed(() => profile.value?.nickname ?? profile.value?.username ?? '我的')
+  const displayName = computed(
+    () => profile.value?.nickname ?? profile.value?.username ?? t('我的'),
+  )
   // 没有头像图片，用名字的第一个字代替
   const avatarText = computed(() => displayName.value.charAt(0).toUpperCase())
 
@@ -20,7 +23,7 @@ export function useCurrentUser() {
       profile.value = await getMe()
     } catch (error: unknown) {
       profile.value = null
-      loadError.value = getErrorMessage(error, '个人资料加载失败')
+      loadError.value = getErrorMessage(error, t('个人资料加载失败'))
     }
   }
 

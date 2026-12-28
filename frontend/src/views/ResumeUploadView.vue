@@ -10,6 +10,7 @@ import type { PageResponse, ResumeDetail, ResumeListQuery, ResumeStatus } from '
 import { formatDate, statusLabel, statusType } from '../utils/resume'
 import { ROUTE_NAMES } from '../router'
 import { useResumePolling } from '../composables/useResumePolling'
+import { t } from '../i18n'
 
 const MAX_UPLOAD_SIZE = 10 * 1024 * 1024
 const PDF_MIME_TYPES = new Set(['application/pdf', 'application/x-pdf'])
@@ -38,7 +39,9 @@ const {
   request: (signal) => listResumes(currentQuery(), { signal }),
   apply: applyPage,
   shouldPoll: () => resumes.value.some((item) => item.status === 'PROCESSING'),
-  errorMessage: '简历列表加载失败，请稍后重试',
+  get errorMessage() {
+    return t('简历列表加载失败，请稍后重试')
+  },
 })
 
 function currentQuery(): ResumeListQuery {
@@ -107,10 +110,10 @@ function handleSizeChange(nextSize: number) {
 }
 
 function validateUpload(file: File): string | null {
-  if (!file.name.toLowerCase().endsWith('.pdf')) return '文件扩展名必须是 .pdf'
-  if (!PDF_MIME_TYPES.has(file.type.toLowerCase())) return '文件类型必须是 PDF'
-  if (file.size === 0) return '不能上传空文件'
-  if (file.size > MAX_UPLOAD_SIZE) return 'PDF 文件不能超过 10MB'
+  if (!file.name.toLowerCase().endsWith('.pdf')) return t('文件扩展名必须是 .pdf')
+  if (!PDF_MIME_TYPES.has(file.type.toLowerCase())) return t('文件类型必须是 PDF')
+  if (file.size === 0) return t('不能上传空文件')
+  if (file.size > MAX_UPLOAD_SIZE) return t('PDF 文件不能超过 10MB')
   return null
 }
 
@@ -135,11 +138,11 @@ async function upload(file: File) {
     const uploadedResume = await uploadResume(file, { signal: controller.signal })
     if (controller.signal.aborted || unmounted) return
 
-    ElMessage.success('上传成功，AI 正在后台解析')
+    ElMessage.success(t('上传成功，AI 正在后台解析'))
     await router.push({ name: ROUTE_NAMES.RESUME_DETAIL, params: { id: uploadedResume.id } })
   } catch (error: unknown) {
     if (!controller.signal.aborted && !unmounted) {
-      ElMessage.error(getErrorMessage(error, '上传失败，请稍后重试'))
+      ElMessage.error(getErrorMessage(error, t('上传失败，请稍后重试')))
     }
   } finally {
     if (uploadController === controller) {
@@ -160,11 +163,11 @@ function goToOptimize(id: number) {
 async function removeResume(row: ResumeDetail) {
   try {
     await ElMessageBox.confirm(
-      `确定删除“${row.originalFilename}”吗？此操作会同时删除原始 PDF。`,
-      '删除简历',
+      t('确定删除“{name}”吗？此操作会同时删除原始 PDF。', { name: row.originalFilename }),
+      t('删除简历'),
       {
-        confirmButtonText: '删除',
-        cancelButtonText: '取消',
+        confirmButtonText: t('删除'),
+        cancelButtonText: t('取消'),
         type: 'warning',
       },
     )
@@ -177,9 +180,9 @@ async function removeResume(row: ResumeDetail) {
     await deleteResume(row.id)
     if (resumes.value.length === 1 && page.value > 1) page.value -= 1
     await loadResumes()
-    ElMessage.success('简历已删除')
+    ElMessage.success(t('简历已删除'))
   } catch (error: unknown) {
-    ElMessage.error(getErrorMessage(error, '删除失败，请稍后重试'))
+    ElMessage.error(getErrorMessage(error, t('删除失败，请稍后重试')))
   } finally {
     deletingId.value = undefined
   }
@@ -199,19 +202,19 @@ onBeforeUnmount(() => {
     <header class="page-heading">
       <div>
         <span class="eyebrow">RESUME CENTER</span>
-        <h1>简历与 JD 分析</h1>
+        <h1>{{ t('简历与 JD 分析') }}</h1>
         <p class="muted">
-          上传简历并完成解析后，可结合目标岗位 JD 生成匹配评分、技能差距和优化建议。
+          {{ t('上传简历并完成解析后，可结合目标岗位 JD 生成匹配评分、技能差距和优化建议。') }}
         </p>
       </div>
-      <el-tag type="info">上传 → 异步解析 → 查看详情 → JD 优化</el-tag>
+      <el-tag type="info">{{ t('上传 → 异步解析 → 查看详情 → JD 优化') }}</el-tag>
     </header>
 
     <section class="content-card compact-card resume-management-card">
       <div class="card-title-row">
         <div>
-          <h2>上传 PDF 简历</h2>
-          <p class="muted">上传后会自动跳转到详情页，可实时查看后台解析进度。</p>
+          <h2>{{ t('上传 PDF 简历') }}</h2>
+          <p class="muted">{{ t('上传后会自动跳转到详情页，可实时查看后台解析进度。') }}</p>
         </div>
       </div>
       <el-upload
@@ -223,9 +226,11 @@ onBeforeUnmount(() => {
         :disabled="uploading"
       >
         <el-icon class="el-icon--upload"><UploadFilled /></el-icon>
-        <div class="el-upload__text">拖拽 PDF，或 <em>点击上传</em></div>
+        <div class="el-upload__text">
+          {{ t('拖拽 PDF，或') }} <em>{{ t('点击上传') }}</em>
+        </div>
         <template #tip>
-          <div class="el-upload__tip upload-limit">仅限 PDF，单个文件最大 10MB</div>
+          <div class="el-upload__tip upload-limit">{{ t('仅限 PDF，单个文件最大 10MB') }}</div>
         </template>
       </el-upload>
     </section>
@@ -233,10 +238,10 @@ onBeforeUnmount(() => {
     <section class="content-card wide-card">
       <div class="resume-list-heading">
         <div>
-          <h2>我的简历</h2>
-          <span>{{ total }} 份</span>
+          <h2>{{ t('我的简历') }}</h2>
+          <span>{{ t('{count} 份', { count: total }) }}</span>
         </div>
-        <el-button text :loading="loading" @click="loadResumes()">刷新</el-button>
+        <el-button text :loading="loading" @click="loadResumes()">{{ t('刷新') }}</el-button>
       </div>
 
       <el-form class="resume-list-toolbar" @submit.prevent="applyFilters">
@@ -244,51 +249,51 @@ onBeforeUnmount(() => {
           v-model="keyword"
           clearable
           :prefix-icon="Search"
-          placeholder="按文件名搜索"
-          aria-label="按文件名搜索简历"
+          :placeholder="t('按文件名搜索')"
+          :aria-label="t('按文件名搜索简历')"
           @input="handleKeywordInput"
           @clear="applyFilters"
         />
         <el-select
           v-model="status"
           clearable
-          placeholder="全部状态"
-          aria-label="按解析状态筛选简历"
+          :placeholder="t('全部状态')"
+          :aria-label="t('按解析状态筛选简历')"
           @change="applyFilters"
         >
-          <el-option label="解析中" value="PROCESSING" />
-          <el-option label="已完成" value="PARSED" />
-          <el-option label="失败" value="FAILED" />
+          <el-option :label="t('解析中')" value="PROCESSING" />
+          <el-option :label="t('已完成')" value="PARSED" />
+          <el-option :label="t('失败')" value="FAILED" />
         </el-select>
-        <el-button @click="clearFilters">重置</el-button>
+        <el-button @click="clearFilters">{{ t('重置') }}</el-button>
       </el-form>
 
       <div v-if="loadError" class="resume-list-error" role="alert">
         <el-alert :title="loadError" type="error" :closable="false" show-icon />
-        <el-button type="primary" plain @click="loadResumes()">重新加载</el-button>
+        <el-button type="primary" plain @click="loadResumes()">{{ t('重新加载') }}</el-button>
       </div>
 
       <el-table v-loading="loading" :data="resumes" class="resume-table">
         <el-table-column
           prop="originalFilename"
-          label="文件"
+          :label="t('文件')"
           min-width="220"
           show-overflow-tooltip
         />
-        <el-table-column label="状态" width="110">
+        <el-table-column :label="t('状态')" width="110">
           <template #default="scope">
             <el-tag :type="statusType(scope.row.status)" size="small">
               {{ statusLabel(scope.row.status) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="上传时间" min-width="160">
+        <el-table-column :label="t('上传时间')" min-width="160">
           <template #default="scope">{{ formatDate(scope.row.createdAt) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="270" fixed="right">
+        <el-table-column :label="t('操作')" width="270" fixed="right">
           <template #default="scope">
             <el-button link type="primary" @click="goToDetail(scope.row.id)">
-              {{ scope.row.status === 'PROCESSING' ? '查看进度' : '查看详情' }}
+              {{ scope.row.status === 'PROCESSING' ? t('查看进度') : t('查看详情') }}
             </el-button>
             <el-button
               v-if="scope.row.status === 'PARSED'"
@@ -296,7 +301,7 @@ onBeforeUnmount(() => {
               type="success"
               @click="goToOptimize(scope.row.id)"
             >
-              岗位匹配分析
+              {{ t('岗位匹配分析') }}
             </el-button>
             <el-button
               link
@@ -304,7 +309,7 @@ onBeforeUnmount(() => {
               :loading="deletingId === scope.row.id"
               @click="removeResume(scope.row)"
             >
-              删除
+              {{ t('删除') }}
             </el-button>
           </template>
         </el-table-column>
@@ -312,10 +317,10 @@ onBeforeUnmount(() => {
           <el-empty
             :description="
               loadError
-                ? '列表暂时不可用'
+                ? t('列表暂时不可用')
                 : keyword || status
-                  ? '没有符合筛选条件的简历'
-                  : '还没有简历，先上传一份吧'
+                  ? t('没有符合筛选条件的简历')
+                  : t('还没有简历，先上传一份吧')
             "
             :image-size="72"
           />
@@ -323,7 +328,7 @@ onBeforeUnmount(() => {
       </el-table>
 
       <div v-if="total > 0" class="resume-pagination">
-        <span>第 {{ page }} / {{ totalPages }} 页</span>
+        <span>{{ t('第 {page} / {pages} 页', { page, pages: totalPages }) }}</span>
         <el-pagination
           v-model:current-page="page"
           v-model:page-size="size"

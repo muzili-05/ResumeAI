@@ -1,6 +1,6 @@
 import axios from 'axios'
-
-const DEFAULT_ERROR_MESSAGE = '操作失败，请稍后重试'
+import { serverText, t } from '../i18n'
+import { errorCodesEn } from '../i18n/server-messages'
 
 interface ApiErrorPayload {
   code?: unknown
@@ -35,21 +35,21 @@ export function getErrorCode(error: unknown): string | undefined {
   return readNonBlankString(readApiPayload(error.response?.data)?.code)
 }
 
-export function getErrorMessage(error: unknown, fallback = DEFAULT_ERROR_MESSAGE): string {
+export function getErrorMessage(error: unknown, fallback = t('操作失败，请稍后重试')): string {
   if (error instanceof ApiBusinessError) {
-    return error.message
+    return serverText(error.message, errorCodesEn[error.code] ?? fallback)
   }
 
   if (axios.isAxiosError(error)) {
     const serverMessage = readNonBlankString(readApiPayload(error.response?.data)?.message)
     if (serverMessage) {
-      return serverMessage
+      return serverText(serverMessage, errorCodesEn[getErrorCode(error) ?? ''] ?? fallback)
     }
     if (error.code === 'ECONNABORTED') {
-      return '请求超时，请稍后重试'
+      return t('请求超时，请稍后重试')
     }
     if (!error.response) {
-      return '网络连接失败，请检查网络后重试'
+      return t('网络连接失败，请检查网络后重试')
     }
   }
 

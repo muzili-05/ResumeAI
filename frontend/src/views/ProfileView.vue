@@ -18,6 +18,7 @@ import {
   statusType as interviewStatusType,
 } from '../utils/interview'
 import { formatDate, statusLabel, statusType } from '../utils/resume'
+import { t } from '../i18n'
 
 const RECENT_SIZE = 5
 
@@ -39,12 +40,12 @@ const nicknameSaving = ref(false)
 const nicknameFormRef = ref<FormInstance>()
 const nicknameForm = reactive({ nickname: '' })
 // 前端先拦一遍，少发无效请求；后端 UpdateNicknameRequest 还会再校验一次
-const nicknameRules: FormRules<typeof nicknameForm> = {
+const nicknameRules = computed<FormRules<typeof nicknameForm>>(() => ({
   nickname: [
-    { required: true, whitespace: true, message: '请输入昵称', trigger: 'blur' },
-    { max: 32, message: '昵称不能超过 32 个字符', trigger: 'blur' },
+    { required: true, whitespace: true, message: t('请输入昵称'), trigger: 'blur' },
+    { max: 32, message: t('昵称不能超过 32 个字符'), trigger: 'blur' },
   ],
-}
+}))
 
 /** 并行加载简历和面试；两个都成功才显示，避免统计数字只有一半是对的。 */
 async function loadActivity(): Promise<void> {
@@ -61,7 +62,7 @@ async function loadActivity(): Promise<void> {
     sessions.value = sessionList
   } catch (error: unknown) {
     if (!lifecycleController.signal.aborted) {
-      activityError.value = getErrorMessage(error, '使用记录加载失败')
+      activityError.value = getErrorMessage(error, t('使用记录加载失败'))
     }
   } finally {
     activityLoading.value = false
@@ -84,9 +85,9 @@ async function submitNickname(): Promise<void> {
   try {
     await saveNickname(nicknameForm.nickname)
     nicknameDialogVisible.value = false
-    ElMessage.success('昵称已更新')
+    ElMessage.success(t('昵称已更新'))
   } catch (error: unknown) {
-    ElMessage.error(getErrorMessage(error, '昵称修改失败'))
+    ElMessage.error(getErrorMessage(error, t('昵称修改失败')))
   } finally {
     nicknameSaving.value = false
   }
@@ -101,7 +102,7 @@ onBeforeUnmount(() => lifecycleController.abort())
     <header class="page-heading">
       <div>
         <span class="eyebrow">MY PROFILE</span>
-        <h1>个人主页</h1>
+        <h1>{{ t('个人主页') }}</h1>
       </div>
     </header>
 
@@ -114,7 +115,7 @@ onBeforeUnmount(() => lifecycleController.abort())
       class="detail-alert"
     >
       <template #default
-        ><el-button size="small" @click="loadProfile">重新加载</el-button></template
+        ><el-button size="small" @click="loadProfile">{{ t('重新加载') }}</el-button></template
       >
     </el-alert>
     <div v-else v-loading="!profile" class="content-card compact-card profile-card">
@@ -125,20 +126,20 @@ onBeforeUnmount(() => lifecycleController.abort())
         <h2>{{ displayName }}</h2>
         <dl v-if="profile" class="profile-card__facts">
           <div>
-            <dt>用户名</dt>
+            <dt>{{ t('用户名') }}</dt>
             <dd>{{ profile.username }}</dd>
           </div>
           <div>
-            <dt>邮箱</dt>
-            <dd>{{ profile.email ?? '未填写' }}</dd>
+            <dt>{{ t('邮箱') }}</dt>
+            <dd>{{ profile.email ?? t('未填写') }}</dd>
           </div>
           <div>
-            <dt>注册时间</dt>
+            <dt>{{ t('注册时间') }}</dt>
             <dd>{{ formatDate(profile.createdAt) }}</dd>
           </div>
         </dl>
       </div>
-      <el-button :disabled="!profile" @click="openNicknameDialog">修改昵称</el-button>
+      <el-button :disabled="!profile" @click="openNicknameDialog">{{ t('修改昵称') }}</el-button>
     </div>
 
     <el-alert
@@ -150,29 +151,32 @@ onBeforeUnmount(() => lifecycleController.abort())
       class="detail-alert"
     >
       <template #default
-        ><el-button size="small" @click="loadActivity">重新加载</el-button></template
+        ><el-button size="small" @click="loadActivity">{{ t('重新加载') }}</el-button></template
       >
     </el-alert>
     <template v-else>
       <div class="interview-record-metrics">
         <article>
-          <span>简历</span><strong>{{ resumeTotal ?? '--' }}</strong>
+          <span>{{ t('简历') }}</span
+          ><strong>{{ resumeTotal ?? '--' }}</strong>
         </article>
         <article>
-          <span>模拟面试</span><strong>{{ sessions?.length ?? '--' }}</strong>
+          <span>{{ t('模拟面试') }}</span
+          ><strong>{{ sessions?.length ?? '--' }}</strong>
         </article>
         <article>
-          <span>面试平均分</span><strong>{{ averageScore ?? '--' }}</strong>
+          <span>{{ t('面试平均分') }}</span
+          ><strong>{{ averageScore ?? '--' }}</strong>
         </article>
       </div>
 
       <div class="two-column">
         <section v-loading="activityLoading" class="content-card compact-card">
           <div class="card-title-row">
-            <h2>最近简历</h2>
-            <RouterLink :to="{ name: ROUTE_NAMES.RESUMES }">全部简历</RouterLink>
+            <h2>{{ t('最近简历') }}</h2>
+            <RouterLink :to="{ name: ROUTE_NAMES.RESUMES }">{{ t('全部简历') }}</RouterLink>
           </div>
-          <el-empty v-if="resumeTotal === 0" description="还没有上传简历" :image-size="80" />
+          <el-empty v-if="resumeTotal === 0" :description="t('还没有上传简历')" :image-size="80" />
           <RouterLink
             v-for="resume in resumes"
             :key="resume.id"
@@ -191,15 +195,22 @@ onBeforeUnmount(() => lifecycleController.abort())
 
         <section v-loading="activityLoading" class="content-card compact-card">
           <div class="card-title-row">
-            <h2>最近面试</h2>
-            <RouterLink :to="{ name: ROUTE_NAMES.INTERVIEW_RECORDS }">全部记录</RouterLink>
+            <h2>{{ t('最近面试') }}</h2>
+            <RouterLink :to="{ name: ROUTE_NAMES.INTERVIEW_RECORDS }">{{
+              t('全部记录')
+            }}</RouterLink>
           </div>
-          <el-empty v-if="sessions?.length === 0" description="还没有模拟面试" :image-size="80" />
+          <el-empty
+            v-if="sessions?.length === 0"
+            :description="t('还没有模拟面试')"
+            :image-size="80"
+          />
           <div v-for="session in recentSessions" :key="session.id" class="recent-item">
             <span class="recent-item__main">
               <b>{{ roleSummary(session.jobDescription) }}</b>
               <span
-                >{{ formatDate(session.startedAt) }} · {{ session.overallScore ?? '--' }} 分</span
+                >{{ formatDate(session.startedAt) }} ·
+                {{ t('{score} 分', { score: session.overallScore ?? '--' }) }}</span
               >
             </span>
             <el-tag :type="interviewStatusType(session.status)" size="small">{{
@@ -212,7 +223,7 @@ onBeforeUnmount(() => lifecycleController.abort())
 
     <el-dialog
       v-model="nicknameDialogVisible"
-      title="修改昵称"
+      :title="t('修改昵称')"
       width="min(360px, 92vw)"
       @closed="nicknameFormRef?.clearValidate()"
     >
@@ -220,22 +231,23 @@ onBeforeUnmount(() => lifecycleController.abort())
         ref="nicknameFormRef"
         :model="nicknameForm"
         :rules="nicknameRules"
+        :validate-on-rule-change="false"
         label-position="top"
         @submit.prevent="submitNickname"
       >
-        <el-form-item label="昵称" prop="nickname">
+        <el-form-item :label="t('昵称')" prop="nickname">
           <el-input
             v-model.trim="nicknameForm.nickname"
             :maxlength="32"
             show-word-limit
-            placeholder="请输入昵称"
+            :placeholder="t('请输入昵称')"
           />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="nicknameDialogVisible = false">取消</el-button>
+        <el-button @click="nicknameDialogVisible = false">{{ t('取消') }}</el-button>
         <el-button type="primary" :loading="nicknameSaving" @click="submitNickname">
-          保存
+          {{ t('保存') }}
         </el-button>
       </template>
     </el-dialog>

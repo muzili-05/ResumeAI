@@ -43,6 +43,7 @@ declare module 'vue' {
     ElUpload: typeof import('element-plus/es')['ElUpload']
     EvidenceMappingTable: typeof import('./components/analysis/EvidenceMappingTable.vue')['default']
     HomeWorkbench: typeof import('./components/HomeWorkbench.vue')['default']
+    LanguageSwitch: typeof import('./components/LanguageSwitch.vue')['default']
     RequirementComparison: typeof import('./components/analysis/RequirementComparison.vue')['default']
     RequirementSidebar: typeof import('./components/analysis/RequirementSidebar.vue')['default']
     RequirementStatusTag: typeof import('./components/analysis/RequirementStatusTag.vue')['default']

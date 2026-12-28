@@ -1,15 +1,21 @@
 import { ref, watch } from 'vue'
+import type { Message } from '../i18n'
 
 const FONT_SIZE_KEY = 'resumeai_font_size'
 const FONT_FAMILY_KEY = 'resumeai_font_family'
 
+interface AppearanceOption {
+  value: string
+  label: Message
+}
+
 // 选项的值对应 styles.css 里 html[data-font-size]、html[data-font-family] 的取值
-export const FONT_SIZE_OPTIONS = [
+export const FONT_SIZE_OPTIONS: AppearanceOption[] = [
   { value: 'small', label: '小' },
   { value: 'standard', label: '标准' },
   { value: 'large', label: '大' },
 ]
-export const FONT_FAMILY_OPTIONS = [
+export const FONT_FAMILY_OPTIONS: AppearanceOption[] = [
   { value: 'default', label: '默认' },
   { value: 'song', label: '宋体' },
   { value: 'kai', label: '楷体' },

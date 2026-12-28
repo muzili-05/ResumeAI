@@ -5,6 +5,7 @@ import type {
   RequirementPriority,
   ResumeOptimization,
 } from '../api/types'
+import { t, type Message } from '../i18n'
 
 export interface AnalysisWorkspace {
   requirements: RequirementAnalysis[]
@@ -22,21 +23,21 @@ function legacyRequirement(
     requirementText: text,
     priority: index < 3 ? 'MUST' : 'IMPORTANT',
     status,
-    declaredLevel: '未明确',
+    declaredLevel: t('未明确'),
     reason:
       status === 'MATCHED'
-        ? '旧版分析结果标记为已匹配，但没有可定位的原文证据。'
-        : '旧版分析结果标记为待补强，建议重新执行分析以生成证据链。',
+        ? t('旧版分析结果标记为已匹配，但没有可定位的原文证据。')
+        : t('旧版分析结果标记为待补强，建议重新执行分析以生成证据链。'),
     criteria: [
       {
         criterionId: `legacy-${index}-criterion`,
-        criterionText: `${text} 的简历表达`,
+        criterionText: t('{text} 的简历表达', { text }),
         status,
         evidenceIds: [],
         closestSourceText: '',
         matchedTerms: status === 'MATCHED' ? [text] : [],
         missingTerms: status === 'UNKNOWN' ? [text] : [],
-        reason: '该结果来自旧版任务，暂无原文位置。',
+        reason: t('该结果来自旧版任务，暂无原文位置。'),
       },
     ],
   }
@@ -68,13 +69,13 @@ export function buildAnalysisWorkspace(result: ResumeOptimization): AnalysisWork
 
 export const priorityOrder: RequirementPriority[] = ['MUST', 'IMPORTANT', 'BONUS']
 
-export const priorityLabel: Record<RequirementPriority, string> = {
+export const priorityLabel: Record<RequirementPriority, Message> = {
   MUST: '必须要求',
   IMPORTANT: '重要要求',
   BONUS: '加分项',
 }
 
-export const statusLabel: Record<RequirementMatchStatus, string> = {
+export const statusLabel: Record<RequirementMatchStatus, Message> = {
   MATCHED: '已覆盖',
   PARTIAL: '部分匹配',
   UNKNOWN: '未说明',

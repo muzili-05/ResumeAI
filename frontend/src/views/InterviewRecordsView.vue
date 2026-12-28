@@ -8,6 +8,7 @@ import {
   type InterviewSession,
 } from '../api'
 import { averageScoreOf, roleSummary, statusLabel, statusType } from '../utils/interview'
+import { dateLocale, t } from '../i18n'
 
 const lifecycleController = new AbortController()
 const sessions = ref<InterviewSession[]>([])
@@ -24,7 +25,7 @@ const averageScore = computed(() => averageScoreOf(sessions.value))
 function formatDate(value: string | null): string {
   if (!value) return '--'
   const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN', { hour12: false })
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString(dateLocale(), { hour12: false })
 }
 
 async function openSession(id: number): Promise<void> {
@@ -35,7 +36,7 @@ async function openSession(id: number): Promise<void> {
     active.value = await getInterviewSession(id, { signal: lifecycleController.signal })
   } catch (reason: unknown) {
     if (!lifecycleController.signal.aborted) {
-      error.value = getErrorMessage(reason, '加载面试详情失败')
+      error.value = getErrorMessage(reason, t('加载面试详情失败'))
     }
   } finally {
     detailLoading.value = false
@@ -54,7 +55,7 @@ async function loadRecords(): Promise<void> {
     if (!nextId) active.value = null
   } catch (reason: unknown) {
     if (!lifecycleController.signal.aborted) {
-      error.value = getErrorMessage(reason, '加载面试记录失败')
+      error.value = getErrorMessage(reason, t('加载面试记录失败'))
     }
   } finally {
     loading.value = false
@@ -71,21 +72,28 @@ onBeforeUnmount(() => lifecycleController.abort())
     <header class="page-heading">
       <div>
         <span class="eyebrow">INTERVIEW HISTORY</span>
-        <h1>面试记录</h1>
-        <p class="muted">这里只展示模拟面试自动保存的问答、AI 评分和反馈，记录不可手工填写。</p>
+        <h1>{{ t('面试记录') }}</h1>
+        <p class="muted">
+          {{ t('这里只展示模拟面试自动保存的问答、AI 评分和反馈，记录不可手工填写。') }}
+        </p>
       </div>
-      <el-button :icon="RefreshRight" :loading="loading" @click="loadRecords">刷新记录</el-button>
+      <el-button :icon="RefreshRight" :loading="loading" @click="loadRecords">{{
+        t('刷新记录')
+      }}</el-button>
     </header>
 
     <div class="interview-record-metrics">
       <article>
-        <span>面试场次</span><strong>{{ sessions.length }}</strong>
+        <span>{{ t('面试场次') }}</span
+        ><strong>{{ sessions.length }}</strong>
       </article>
       <article>
-        <span>已完成</span><strong>{{ completedCount }}</strong>
+        <span>{{ t('已完成') }}</span
+        ><strong>{{ completedCount }}</strong>
       </article>
       <article>
-        <span>平均得分</span><strong>{{ averageScore ?? '--' }}</strong>
+        <span>{{ t('平均得分') }}</span
+        ><strong>{{ averageScore ?? '--' }}</strong>
       </article>
     </div>
 
@@ -98,7 +106,7 @@ onBeforeUnmount(() => lifecycleController.abort())
       class="detail-alert"
     >
       <template #default
-        ><el-button size="small" @click="loadRecords">重新加载</el-button></template
+        ><el-button size="small" @click="loadRecords">{{ t('重新加载') }}</el-button></template
       >
     </el-alert>
 
@@ -106,11 +114,11 @@ onBeforeUnmount(() => lifecycleController.abort())
       <aside v-loading="loading" class="content-card compact-card interview-record-list">
         <div class="card-title-row">
           <div>
-            <h2>历史会话</h2>
-            <p class="muted">按最近开始时间排序</p>
+            <h2>{{ t('历史会话') }}</h2>
+            <p class="muted">{{ t('按最近开始时间排序') }}</p>
           </div>
         </div>
-        <el-empty v-if="!loading && sessions.length === 0" description="暂无模拟面试记录" />
+        <el-empty v-if="!loading && sessions.length === 0" :description="t('暂无模拟面试记录')" />
         <template v-else>
           <button
             v-for="session in sessions"
@@ -121,7 +129,7 @@ onBeforeUnmount(() => lifecycleController.abort())
             @click="openSession(session.id)"
           >
             <span class="interview-record-item__top">
-              <b>面试 #{{ session.id }}</b>
+              <b>{{ t('面试 #{id}', { id: session.id }) }}</b>
               <el-tag :type="statusType(session.status)" size="small">
                 {{ statusLabel(session.status) }}
               </el-tag>
@@ -131,38 +139,43 @@ onBeforeUnmount(() => lifecycleController.abort())
             }}</span>
             <span class="interview-record-item__meta">
               {{ formatDate(session.startedAt) }}
-              <strong>{{ session.overallScore ?? '--' }} 分</strong>
+              <strong>{{ t('{score} 分', { score: session.overallScore ?? '--' }) }}</strong>
             </span>
           </button>
         </template>
       </aside>
 
       <main v-loading="detailLoading" class="content-card compact-card interview-record-detail">
-        <el-empty v-if="!active" description="选择一场历史面试查看完整记录" />
+        <el-empty v-if="!active" :description="t('选择一场历史面试查看完整记录')" />
         <template v-else>
           <div class="stage-top">
             <div>
               <span class="eyebrow">SESSION #{{ active.id }}</span>
               <h2>{{ roleSummary(active.jobDescription) }}</h2>
               <p class="muted">
-                简历 #{{ active.resumeId }} · 开始于 {{ formatDate(active.startedAt) }} ·
-                {{ active.turns.length }} 轮问答
+                {{
+                  t('简历 #{id} · 开始于 {time} · {count} 轮问答', {
+                    id: active.resumeId,
+                    time: formatDate(active.startedAt),
+                    count: active.turns.length,
+                  })
+                }}
               </p>
             </div>
             <div class="interview-record-score">
               <strong>{{ active.overallScore ?? '--' }}</strong
-              ><span>综合评分</span>
+              ><span>{{ t('综合评分') }}</span>
             </div>
           </div>
 
           <section v-if="active.summary" class="interview-record-summary">
-            <h3>面试总结</h3>
+            <h3>{{ t('面试总结') }}</h3>
             <p>{{ active.summary }}</p>
           </section>
 
           <el-alert
             v-if="active.status !== 'COMPLETED'"
-            title="这场面试尚未完成；已提交的问答记录仍会保留。"
+            :title="t('这场面试尚未完成；已提交的问答记录仍会保留。')"
             type="info"
             :closable="false"
             show-icon
@@ -171,30 +184,36 @@ onBeforeUnmount(() => lifecycleController.abort())
           <div class="turn-list interview-record-turns">
             <article v-for="turn in active.turns" :key="turn.id">
               <div class="turn-head">
-                <b>第 {{ turn.turnNo }} 轮</b>
+                <b>{{ t('第 {no} 轮', { no: turn.turnNo }) }}</b>
                 <div>
                   <el-tag
                     :type="turn.score >= 80 ? 'success' : turn.score >= 60 ? 'warning' : 'danger'"
                   >
-                    {{ turn.score }} 分
+                    {{ t('{score} 分', { score: turn.score }) }}
                   </el-tag>
                   <el-tag effect="plain" type="info">
-                    {{ turn.evaluationSource === 'DEEPSEEK' ? 'AI 评分' : '规则估分' }}
+                    {{ turn.evaluationSource === 'DEEPSEEK' ? t('AI 评分') : t('规则估分') }}
                   </el-tag>
                 </div>
               </div>
               <h4>{{ turn.question }}</h4>
-              <p class="answer-text"><b>我的回答：</b>{{ turn.answer }}</p>
-              <p class="feedback"><b>评价：</b>{{ turn.feedback }}</p>
+              <p class="answer-text">
+                <b>{{ t('我的回答：') }}</b
+                >{{ turn.answer }}
+              </p>
+              <p class="feedback">
+                <b>{{ t('评价：') }}</b
+                >{{ turn.feedback }}
+              </p>
               <div class="feedback-cols">
                 <div>
-                  <b>做得好</b>
+                  <b>{{ t('做得好') }}</b>
                   <ul>
                     <li v-for="item in turn.strengths" :key="item">{{ item }}</li>
                   </ul>
                 </div>
                 <div>
-                  <b>可改进</b>
+                  <b>{{ t('可改进') }}</b>
                   <ul>
                     <li v-for="item in turn.improvements" :key="item">{{ item }}</li>
                   </ul>

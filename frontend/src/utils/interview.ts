@@ -1,4 +1,5 @@
 import type { InterviewSession } from '../api/types'
+import { t } from '../i18n'
 
 /** 已出分的面试的平均分，四舍五入；一场都没出分时返回 null。 */
 export function averageScoreOf(sessions: InterviewSession[]): number | null {
@@ -9,10 +10,10 @@ export function averageScoreOf(sessions: InterviewSession[]): number | null {
   return Math.round(scores.reduce((total, score) => total + score, 0) / scores.length)
 }
 
-/** 面试状态的中文名。 */
+/** 面试状态的显示文字。 */
 export function statusLabel(status: string): string {
-  if (status === 'COMPLETED') return '已完成'
-  if (status === 'ACTIVE') return '进行中'
+  if (status === 'COMPLETED') return t('已完成')
+  if (status === 'ACTIVE') return t('进行中')
   return status
 }
 
@@ -29,6 +30,6 @@ export function roleSummary(jobDescription: string): string {
     .split(/\r?\n/)
     .map((line) => line.trim())
     .find(Boolean)
-  if (!firstLine) return '未填写岗位名称'
+  if (!firstLine) return t('未填写岗位名称')
   return firstLine.length > 36 ? `${firstLine.slice(0, 36)}…` : firstLine
 }

@@ -3,6 +3,7 @@ import { CircleCheckFilled, RemoveFilled, WarningFilled } from '@element-plus/ic
 import { computed } from 'vue'
 import type { RequirementMatchStatus } from '../../api/types'
 import { statusLabel } from '../../utils/analysis-view-model'
+import { t } from '../../i18n'
 
 const props = defineProps<{ status: RequirementMatchStatus }>()
 const className = computed(
@@ -15,6 +16,6 @@ const className = computed(
     <CircleCheckFilled v-if="status === 'MATCHED'" aria-hidden="true" />
     <WarningFilled v-else-if="status === 'PARTIAL'" aria-hidden="true" />
     <RemoveFilled v-else aria-hidden="true" />
-    {{ statusLabel[status] }}
+    {{ t(statusLabel[status]) }}
   </span>
 </template>

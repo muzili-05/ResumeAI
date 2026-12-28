@@ -102,6 +102,7 @@ textarea {
   border-radius: 8px;
   color: #53637e !important;
   font-size: calc(12px * var(--cp-font-scale));
+  text-align: center;
   text-decoration: none;
 }
 .app-sidebar__nav a .el-icon,
@@ -126,6 +127,8 @@ textarea {
 .app-topbar {
   display: flex;
   justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
   padding: 12px 24px 0;
 }
 .app-topbar__user {
@@ -893,7 +896,7 @@ nav a.router-link-active {
     padding-left: 0;
   }
   .analysis-topbar__actions > span,
-  .analysis-topbar__actions .el-button:first-of-type {
+  .analysis-topbar__actions .el-button:first-of-type:not(:last-of-type) {
     display: none;
   }
   .analysis-workspace {
@@ -1747,6 +1750,7 @@ a.recent-item:hover b {
 }
 .turn-head {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
 }
 .answer-text {
@@ -1772,7 +1776,7 @@ a.recent-item:hover b {
   .interview-layout,
   .interview-records-layout,
   .optimization-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .interview-setup {
     position: static;
@@ -1809,7 +1813,8 @@ a.recent-item:hover b {
     font-size: calc(26px * var(--cp-font-scale));
     text-wrap: balance;
   }
-  .profile-card {
+  .profile-card,
+  .final-report {
     align-items: flex-start;
     flex-direction: column;
   }
@@ -1835,4 +1840,22 @@ a.recent-item:hover b {
     max-width: 100%;
     overflow-x: auto;
   }
+}
+.language-switch {
+  min-width: 44px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid currentcolor;
+  border-radius: 6px;
+  color: inherit;
+  background: transparent;
+  font-size: calc(13px * var(--cp-font-scale));
+  white-space: nowrap;
+  cursor: pointer;
+}
+.analysis-rail .language-switch {
+  flex: none;
+  margin: 0 8px 14px;
+  padding: 0;
+  color: #5c6d89;
 }

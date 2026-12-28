@@ -1,3 +1,4 @@
+import { watch } from 'vue'
 import {
   createRouter,
   createWebHistory,
@@ -5,6 +6,13 @@ import {
   type RouteRecordRaw,
 } from 'vue-router'
 import { getToken } from '../auth/session'
+import { locale, t, type Message } from '../i18n'
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    title?: Message
+  }
+}
 
 export const ROUTE_NAMES = {
   HOME: 'home',
@@ -115,10 +123,9 @@ export function createAuthGuard(readToken: () => string | null = getToken): Navi
 }
 
 router.beforeEach(createAuthGuard())
-router.afterEach((to) => {
-  if (typeof document !== 'undefined') {
-    document.title = to.meta.title ? `${String(to.meta.title)} | ResumeAI` : 'ResumeAI'
-  }
+// 换页面和切换语言都要更新浏览器标题
+watch([router.currentRoute, locale], ([route]) => {
+  document.title = route.meta.title ? `${t(route.meta.title)} | ResumeAI` : 'ResumeAI'
 })
 
 export default router

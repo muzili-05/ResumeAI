@@ -13,6 +13,7 @@ import type { AiJobSummary } from '../api/types'
 import { ROUTE_NAMES } from '../router'
 import { roleSummary } from '../utils/interview'
 import { AI_JOB_STATUS_LABELS, formatDate } from '../utils/resume'
+import { t } from '../i18n'
 
 const RECENT_SIZE = 5
 
@@ -38,9 +39,9 @@ const recentJobs = computed(() => jobs.value.slice(0, RECENT_SIZE))
 const nextStep = computed<NextStep>(() => {
   if (!latestResume.value) {
     return {
-      title: '上传你的第一份简历',
-      description: '上传 PDF 后会自动解析，岗位匹配和模拟面试都从这份简历开始。',
-      action: '上传简历',
+      title: t('上传你的第一份简历'),
+      description: t('上传 PDF 后会自动解析，岗位匹配和模拟面试都从这份简历开始。'),
+      action: t('上传简历'),
       to: { name: ROUTE_NAMES.RESUMES },
     }
   }
@@ -48,9 +49,9 @@ const nextStep = computed<NextStep>(() => {
   const activeSession = sessions.value.find((session) => session.status === 'ACTIVE')
   if (activeSession) {
     return {
-      title: '继续没答完的面试',
+      title: t('继续没答完的面试'),
       description: roleSummary(activeSession.jobDescription),
-      action: '继续面试',
+      action: t('继续面试'),
       to: { name: ROUTE_NAMES.MOCK_INTERVIEWS, query: { sessionId: activeSession.id } },
     }
   }
@@ -58,29 +59,31 @@ const nextStep = computed<NextStep>(() => {
   if (!parsedResume.value) {
     const failed = latestResume.value.status === 'FAILED'
     return {
-      title: failed ? '简历解析失败了' : '简历正在解析',
+      title: failed ? t('简历解析失败了') : t('简历正在解析'),
       description: latestResume.value.originalFilename,
-      action: failed ? '查看原因' : '查看进度',
+      action: failed ? t('查看原因') : t('查看进度'),
       to: { name: ROUTE_NAMES.RESUME_DETAIL, params: { id: latestResume.value.id } },
     }
   }
 
   if (!jobs.value.some((job) => job.score !== null)) {
     return {
-      title: '看看简历和目标岗位有多匹配',
-      description: '粘贴一份岗位 JD，得到匹配分、缺少的技能和修改建议。',
-      action: '开始岗位匹配',
+      title: t('看看简历和目标岗位有多匹配'),
+      description: t('粘贴一份岗位 JD，得到匹配分、缺少的技能和修改建议。'),
+      action: t('开始岗位匹配'),
       to: { name: ROUTE_NAMES.RESUME_OPTIMIZE, params: { id: parsedResume.value.id } },
     }
   }
 
   const lastSession = sessions.value[0]
   return {
-    title: lastSession ? '再练一场模拟面试' : '来一场模拟面试',
+    title: lastSession ? t('再练一场模拟面试') : t('来一场模拟面试'),
     description: lastSession
-      ? `上次得了 ${lastSession.overallScore ?? '--'} 分，看看这次能不能更高。`
-      : 'AI 会根据简历和岗位 JD 提问、追问，并给每个回答打分。',
-    action: '开始面试',
+      ? t('上次得了 {score} 分，看看这次能不能更高。', {
+          score: lastSession.overallScore ?? '--',
+        })
+      : t('AI 会根据简历和岗位 JD 提问、追问，并给每个回答打分。'),
+    action: t('开始面试'),
     to: { name: ROUTE_NAMES.MOCK_INTERVIEWS },
   }
 })
@@ -103,7 +106,7 @@ async function loadWorkbench(): Promise<void> {
     sessions.value = sessionList
   } catch (error: unknown) {
     if (!lifecycleController.signal.aborted) {
-      loadError.value = getErrorMessage(error, '总览加载失败')
+      loadError.value = getErrorMessage(error, t('总览加载失败'))
     }
   } finally {
     loading.value = false
@@ -119,20 +122,20 @@ onBeforeUnmount(() => lifecycleController.abort())
     <header class="page-heading">
       <div>
         <span class="eyebrow">OVERVIEW</span>
-        <h1>总览</h1>
+        <h1>{{ t('总览') }}</h1>
       </div>
     </header>
 
     <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" show-icon>
       <template #default
-        ><el-button size="small" @click="loadWorkbench">重新加载</el-button></template
+        ><el-button size="small" @click="loadWorkbench">{{ t('重新加载') }}</el-button></template
       >
     </el-alert>
     <div v-else-if="loading" v-loading="true" class="workbench__loading" />
     <template v-else>
       <section class="content-card compact-card workbench-next">
         <div>
-          <span class="eyebrow">下一步</span>
+          <span class="eyebrow">{{ t('下一步') }}</span>
           <h2>{{ nextStep.title }}</h2>
           <p class="muted">{{ nextStep.description }}</p>
         </div>
@@ -143,19 +146,21 @@ onBeforeUnmount(() => lifecycleController.abort())
 
       <section class="content-card compact-card">
         <div class="card-title-row">
-          <h2>最近的岗位匹配</h2>
+          <h2>{{ t('最近的岗位匹配') }}</h2>
           <RouterLink
             v-if="parsedResume"
             :to="{ name: ROUTE_NAMES.RESUME_OPTIMIZE, params: { id: parsedResume.id } }"
-            >匹配新岗位</RouterLink
+            >{{ t('匹配新岗位') }}</RouterLink
           >
         </div>
         <p v-if="parsedResume" class="muted workbench__resume">
-          简历：{{ parsedResume.originalFilename }}
+          {{ t('简历：{name}', { name: parsedResume.originalFilename }) }}
         </p>
         <el-empty
           v-if="!parsedResume || recentJobs.length === 0"
-          :description="parsedResume ? '这份简历还没有匹配过岗位' : '简历解析完成后可以匹配岗位'"
+          :description="
+            parsedResume ? t('这份简历还没有匹配过岗位') : t('简历解析完成后可以匹配岗位')
+          "
           :image-size="80"
         />
         <template v-else>
@@ -170,11 +175,15 @@ onBeforeUnmount(() => lifecycleController.abort())
             class="recent-item"
           >
             <span class="recent-item__main">
-              <b>{{ job.jobTitle || '未命名岗位' }}</b>
+              <b>{{ job.jobTitle || t('未命名岗位') }}</b>
               <span>{{ formatDate(job.createdAt) }}</span>
             </span>
-            <strong v-if="job.score !== null" class="workbench__score">{{ job.score }} 分</strong>
-            <el-tag v-else type="info" size="small">{{ AI_JOB_STATUS_LABELS[job.status] }}</el-tag>
+            <strong v-if="job.score !== null" class="workbench__score">{{
+              t('{score} 分', { score: job.score })
+            }}</strong>
+            <el-tag v-else type="info" size="small">{{
+              t(AI_JOB_STATUS_LABELS[job.status])
+            }}</el-tag>
           </RouterLink>
         </template>
       </section>

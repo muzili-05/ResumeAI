@@ -3,6 +3,7 @@ import { clearToken, getToken, setToken } from '../auth/session'
 import { createUnauthorizedHandler } from '../auth/redirect'
 import { ApiBusinessError } from './errors'
 import type { ApiResponse, AuthResult } from './types'
+import { t } from '../i18n'
 
 export const http = axios.create({
   baseURL: '/api',
@@ -80,7 +81,7 @@ export async function apiRequest<T>(config: AxiosRequestConfig): Promise<T> {
     throw new ApiBusinessError(response.data.code, response.data.message)
   }
   if (response.data.data === null || response.data.data === undefined) {
-    throw new ApiBusinessError('INVALID_RESPONSE', '服务返回数据格式异常')
+    throw new ApiBusinessError('INVALID_RESPONSE', t('服务返回数据格式异常'))
   }
   return response.data.data
 }

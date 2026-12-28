@@ -12,8 +12,10 @@ import {
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import { AUTH_CHANGED_EVENT, getToken, TOKEN_KEY } from './auth/session'
+import LanguageSwitch from './components/LanguageSwitch.vue'
 import { useCurrentUser } from './composables/useCurrentUser'
 import { ROUTE_NAMES } from './router'
+import { t } from './i18n'
 
 const route = useRoute()
 const loggedIn = ref(Boolean(getToken()))
@@ -58,42 +60,44 @@ onBeforeUnmount(() => {
   <el-container class="app-shell">
     <el-aside v-if="loggedIn && !analysisRoute" class="app-sidebar" width="88px">
       <div class="brand brand--compact">CP</div>
-      <nav class="app-sidebar__nav" aria-label="主导航">
+      <nav class="app-sidebar__nav" :aria-label="t('主导航')">
         <RouterLink :to="{ name: ROUTE_NAMES.HOME }"
-          ><el-icon><HomeFilled /></el-icon><span>总览</span></RouterLink
+          ><el-icon><HomeFilled /></el-icon><span>{{ t('总览') }}</span></RouterLink
         >
         <RouterLink :to="{ name: ROUTE_NAMES.RESUMES }"
-          ><el-icon><Document /></el-icon><span>简历分析</span></RouterLink
+          ><el-icon><Document /></el-icon><span>{{ t('简历分析') }}</span></RouterLink
         >
         <RouterLink :to="{ name: ROUTE_NAMES.MOCK_INTERVIEWS }"
-          ><el-icon><ChatDotRound /></el-icon><span>模拟面试</span></RouterLink
+          ><el-icon><ChatDotRound /></el-icon><span>{{ t('模拟面试') }}</span></RouterLink
         >
         <RouterLink :to="{ name: ROUTE_NAMES.INTERVIEW_RECORDS }"
-          ><el-icon><DataAnalysis /></el-icon><span>面试记录</span></RouterLink
+          ><el-icon><DataAnalysis /></el-icon><span>{{ t('面试记录') }}</span></RouterLink
         >
         <RouterLink :to="{ name: ROUTE_NAMES.KNOWLEDGE }"
-          ><el-icon><Collection /></el-icon><span>知识库</span></RouterLink
+          ><el-icon><Collection /></el-icon><span>{{ t('知识库') }}</span></RouterLink
         >
         <RouterLink :to="{ name: ROUTE_NAMES.JOB_APPLICATIONS }"
-          ><el-icon><Promotion /></el-icon><span>投递记录</span></RouterLink
+          ><el-icon><Promotion /></el-icon><span>{{ t('投递记录') }}</span></RouterLink
         >
       </nav>
       <RouterLink :to="{ name: ROUTE_NAMES.PROFILE }" class="app-sidebar__profile"
-        ><el-icon><User /></el-icon><span>个人主页</span></RouterLink
+        ><el-icon><User /></el-icon><span>{{ t('个人主页') }}</span></RouterLink
       >
       <RouterLink :to="{ name: ROUTE_NAMES.SETTINGS }" class="app-sidebar__settings"
-        ><el-icon><Setting /></el-icon><span>设置</span></RouterLink
+        ><el-icon><Setting /></el-icon><span>{{ t('设置') }}</span></RouterLink
       >
     </el-aside>
     <el-container direction="vertical">
       <el-header v-if="!loggedIn" class="app-header">
         <div class="brand">CareerPilot</div>
         <nav>
-          <RouterLink :to="{ name: ROUTE_NAMES.HOME }">首页</RouterLink
-          ><RouterLink :to="{ name: ROUTE_NAMES.LOGIN }">登录</RouterLink>
+          <RouterLink :to="{ name: ROUTE_NAMES.HOME }">{{ t('首页') }}</RouterLink
+          ><RouterLink :to="{ name: ROUTE_NAMES.LOGIN }">{{ t('登录') }}</RouterLink
+          ><LanguageSwitch />
         </nav>
       </el-header>
       <div v-else-if="!analysisRoute" class="app-topbar">
+        <LanguageSwitch />
         <RouterLink
           :to="{ name: ROUTE_NAMES.PROFILE }"
           class="app-topbar__user"

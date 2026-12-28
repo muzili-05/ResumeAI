@@ -2,6 +2,7 @@
 import type { RequirementAnalysis, RequirementPriority } from '../../api/types'
 import { priorityLabel, priorityOrder } from '../../utils/analysis-view-model'
 import RequirementStatusTag from './RequirementStatusTag.vue'
+import { t } from '../../i18n'
 
 const props = defineProps<{
   requirements: RequirementAnalysis[]
@@ -15,14 +16,14 @@ function group(priority: RequirementPriority) {
 </script>
 
 <template>
-  <aside class="requirement-sidebar" aria-label="职位要求">
+  <aside class="requirement-sidebar" :aria-label="t('职位要求')">
     <div class="requirement-sidebar__heading">
-      <h2>职位要求</h2>
-      <span>共 {{ requirements.length }} 项</span>
+      <h2>{{ t('职位要求') }}</h2>
+      <span>{{ t('共 {count} 项', { count: requirements.length }) }}</span>
     </div>
     <section v-for="priority in priorityOrder" :key="priority" class="requirement-group">
       <h3>
-        {{ priorityLabel[priority] }} <span>({{ group(priority).length }})</span>
+        {{ t(priorityLabel[priority]) }} <span>({{ group(priority).length }})</span>
       </h3>
       <button
         v-for="item in group(priority)"
